@@ -7,8 +7,9 @@ import {
   hashFingerprint,
   hashToken,
   hmacHex,
-  normalizePhone,
-  normalizeTokenInput
+  normalizeTokenInput,
+  normalizeEmail,
+  isValidEmail
 } from '../shared/index.js';
 import type { RateLimiter } from './rate-limiter.js';
 import type {
@@ -27,7 +28,6 @@ export interface VotingSelection {
 export interface VotingServiceDependencies {
   config: Pick<AppConfig, 'tokenHmacSecret' | 'sessionSecret' | 'publicPollBallotCeiling'>;
   ipRateLimiter: RateLimiter;
-  phoneRateLimiter: RateLimiter;
   now?: () => Date;
 }
 
@@ -43,40 +43,22 @@ export class VotingService {
     this.now = dependencies.now ?? (() => new Date());
   }
 
-  async enter(publicId: string, token: string, phone: string | undefined, ip: string) {
+  async enter(publicId: string, email: string, token: string, ip: string) {
     const ipKey = await hmacHex(this.tokenSecret(), `vote-entry-ip:${ip}`);
     if (!(await this.dependencies.ipRateLimiter.consume(`vote:enter:ip:${ipKey}`))) {
       throw new AppError('errors.vote.rate_limited', 429);
     }
     const station = await this.requireStation(publicId);
     this.requireModeAndOpen(station, 'CLOSED_VOTE');
-    let normalizedPhone: string | undefined;
-    if (phone !== undefined) {
-      const normalized = normalizePhone(phone);
-      if (!normalized.ok) {
-        const phoneErrorKeys = {
-          TOO_SHORT: 'errors.phone.too_short',
-          TOO_LONG: 'errors.phone.too_long',
-          NOT_MOBILE: 'errors.phone.not_mobile',
-          SPREADSHEET_DAMAGED: 'errors.phone.spreadsheet_damaged',
-          EMPTY: 'errors.phone.empty',
-          INVALID_CHARACTERS: 'errors.phone.invalid_characters'
-        } as const;
-        throw new AppError(phoneErrorKeys[normalized.reason], 400);
-      }
-      normalizedPhone = normalized.canonical;
+    const normalizedEmail = normalizeEmail(email);
+    if (!isValidEmail(normalizedEmail)) {
+      throw new AppError('errors.vote.invalidCredentials', 401);
     }
     const normalizedToken = normalizeTokenInput(token);
     if (!normalizedToken.ok) {
-      if (normalizedPhone) {
-        const voter = await this.repository.findVoterByPhone(station.id, normalizedPhone);
-        if (voter) {
-          if (await this.recordWrongPhoneAttempt(station.id, voter)) {
-            throw new AppError('errors.vote.token_locked', 423);
-          }
-        }
-      }
-      throw new AppError('errors.vote.invalid_token', 401);
+      const voter = await this.repository.findVoterByEmail(station.id, normalizedEmail);
+      await this.recordWrongMemberAttempt(station.id, voter);
+      throw new AppError('errors.vote.invalidCredentials', 401);
     }
     const candidateHash = await hashToken(
       this.tokenSecret(),
@@ -84,31 +66,22 @@ export class VotingService {
       normalizedToken.normalized
     );
 
-    let voter: VotingVoter | undefined;
-    if (normalizedPhone !== undefined) {
-      const [tokenVoter, phoneVoter] = await Promise.all([
-        this.repository.findVoterByTokenHash(station.id, candidateHash),
-        this.repository.findVoterByPhone(station.id, normalizedPhone)
-      ]);
-      const expectedHash = phoneVoter?.tokenHash ?? '0'.repeat(64);
-      const hashMatches = constantTimeEqual(expectedHash, candidateHash);
-      const sameVoter = tokenVoter && phoneVoter && tokenVoter.id === phoneVoter.id;
-      if (!phoneVoter || !hashMatches || !sameVoter) {
-        if (await this.recordWrongPhoneAttempt(station.id, phoneVoter)) {
-          throw new AppError('errors.vote.token_locked', 423);
-        }
-        throw new AppError('errors.vote.invalid_token', 401);
-      }
-      voter = phoneVoter;
-    } else {
-      voter = await this.repository.findVoterByTokenHash(station.id, candidateHash);
-      if (!voter || !constantTimeEqual(voter.tokenHash ?? '0'.repeat(64), candidateHash)) {
-        throw new AppError('errors.vote.invalid_token', 401);
-      }
+    const voter = await this.repository.findVoterByEmail(station.id, normalizedEmail);
+    const matchedHash = voter?.votingTokenHash ?? '0'.repeat(64);
+    if (
+      !voter ||
+      !constantTimeEqual(matchedHash, candidateHash)
+    ) {
+      await this.recordWrongMemberAttempt(station.id, voter);
+      throw new AppError('errors.vote.invalidCredentials', 401);
     }
 
     if (voter.lockedUntil && voter.lockedUntil.getTime() > this.now().getTime()) {
-      throw new AppError('errors.vote.token_locked', 423);
+      const waitMinutes = Math.max(
+        1,
+        Math.ceil((voter.lockedUntil.getTime() - this.now().getTime()) / 60_000)
+      );
+      throw new AppError('errors.vote.tokenLocked', 423, { waitMinutes });
     }
     if (voter.hasVoted) {
       return {
@@ -118,11 +91,8 @@ export class VotingService {
           : {})
       };
     }
-    if (voter.approvalStatus !== 'APPROVED' || voter.blocked) {
-      throw new AppError('errors.vote.not_approved', 403);
-    }
-    if (voter.failedAttempts > 0 || voter.lockedUntil !== null) {
-      await this.repository.updateVoter(voter.id, { failedAttempts: 0, lockedUntil: null });
+    if (voter.failedLoginAttempts > 0 || voter.lockedUntil !== null) {
+      await this.repository.updateVoter(voter.id, { failedLoginAttempts: 0, lockedUntil: null });
     }
 
     const categories = await this.repository.listCategories(station.id);
@@ -158,13 +128,6 @@ export class VotingService {
       throw new AppError('errors.vote.session_invalid', 401);
     }
     const voterId = payload.voterId;
-    const phoneLimitKey = await hmacHex(
-      this.tokenSecret(),
-      `vote-submit-voter:${station.id}:${voterId}`
-    );
-    if (!(await this.dependencies.phoneRateLimiter.consume(`vote:submit:phone:${phoneLimitKey}`))) {
-      throw new AppError('errors.vote.rate_limited', 429);
-    }
     const alreadyVoted = await this.repository.withTransaction(async (repository) => {
       const lockedStation = await repository.findStation(publicId, true);
       if (!lockedStation || lockedStation.id !== station.id) {
@@ -172,9 +135,7 @@ export class VotingService {
       }
       this.requireModeAndOpen(lockedStation, 'CLOSED_VOTE');
       const voter = await repository.findVoter(station.id, voterId, true);
-      if (!voter || voter.approvalStatus !== 'APPROVED' || voter.blocked) {
-        throw new AppError('errors.vote.not_approved', 403);
-      }
+      if (!voter) throw new AppError('errors.vote.session_invalid', 401);
       if (voter.hasVoted) return true;
       const categories = await repository.listCategories(station.id);
       const candidates = await repository.listCandidates(station.id);
@@ -260,12 +221,12 @@ export class VotingService {
 
   async results(publicId: string, accessToken: string | undefined) {
     const station = await this.requireStation(publicId);
-    if (!['VOTE_OPEN', 'VOTE_CLOSED', 'ARCHIVED'].includes(station.status)) {
+    if (!['OPEN', 'CLOSED', 'ARCHIVED'].includes(station.status)) {
       throw new AppError('errors.vote.results_not_available', 409);
     }
     let authorized =
       station.resultsVisibility === 'CONCEALED' &&
-      ['VOTE_CLOSED', 'ARCHIVED'].includes(station.status);
+      ['CLOSED', 'ARCHIVED'].includes(station.status);
     if (!authorized && station.resultsVisibility === 'IMMEDIATE' && accessToken) {
       const payload = await this.verifyPayload(accessToken, 'results');
       if (payload.stationId === station.id && typeof payload.subject === 'string') {
@@ -304,27 +265,6 @@ export class VotingService {
     }));
   }
 
-  private async recordWrongPhoneAttempt(
-    stationId: string,
-    voter: VotingVoter | undefined
-  ): Promise<boolean> {
-    if (!voter) return false;
-    return this.repository.withTransaction(async (repository) => {
-      const current = await repository.findVoter(stationId, voter.id, true);
-      if (!current) return false;
-      const now = this.now();
-      if (current.lockedUntil && current.lockedUntil.getTime() > now.getTime()) {
-        throw new AppError('errors.vote.token_locked', 423);
-      }
-      const failedAttempts = current.failedAttempts + 1;
-      await repository.updateVoter(current.id, {
-        failedAttempts,
-        ...(failedAttempts >= 5 ? { lockedUntil: new Date(now.getTime() + 15 * 60 * 1000) } : {}),
-        ...(failedAttempts >= 10 ? { flagReason: 'flags.voter.token_attempts_exceeded' } : {})
-      });
-      return failedAttempts >= 5;
-    });
-  }
 
   async rateLimitSubmitIp(ip: string): Promise<void> {
     const ipKey = await hmacHex(this.tokenSecret(), `vote-submit-ip:${ip}`);
@@ -363,13 +303,47 @@ export class VotingService {
     });
   }
 
+  private async recordWrongMemberAttempt(
+    stationId: string,
+    member: VotingVoter | undefined
+  ): Promise<void> {
+    if (!member) return;
+    await this.repository.withTransaction(async (repository) => {
+      const current = await repository.findVoter(stationId, member.id, true);
+      if (!current) return;
+      const now = this.now();
+      if (current.lockedUntil && current.lockedUntil.getTime() > now.getTime()) {
+        const waitMinutes = Math.max(
+          1,
+          Math.ceil((current.lockedUntil.getTime() - now.getTime()) / 60_000)
+        );
+        throw new AppError('errors.vote.tokenLocked', 423, { waitMinutes });
+      }
+      const failed = current.failedLoginAttempts + 1;
+      const lockedUntil =
+        failed >= 5 ? new Date(now.getTime() + 15 * 60 * 1000) : null;
+      await repository.updateVoter(current.id, {
+        failedLoginAttempts: failed,
+        lockedUntil,
+        ...(failed >= 10 ? { flagReason: 'errors.vote.memberFlagged' } : {})
+      });
+      if (failed >= 5) {
+        throw new AppError('errors.vote.tokenLocked', 423, { waitMinutes: 15 });
+      }
+    });
+  }
+
   private ballot(categories: VotingCategory[], candidates: VotingCandidate[]) {
     return categories.map((category) => ({
       id: category.id,
       title: category.title,
       candidates: candidates
         .filter((candidate) => candidate.categoryId === category.id)
-        .map(({ id, name, cloudinaryImageUrl }) => ({ id, name, imageUrl: cloudinaryImageUrl }))
+        .map(({ id, name, cloudinaryPublicId }) => ({
+          id,
+          name,
+          publicId: cloudinaryPublicId
+        }))
     }));
   }
 
@@ -386,7 +360,7 @@ export class VotingService {
       throw new AppError('errors.vote.not_configured', 409);
     }
     if (
-      station.status !== 'VOTE_OPEN' ||
+      station.status !== 'OPEN' ||
       station.voteStartsAt.getTime() > now ||
       station.voteEndsAt.getTime() <= now
     ) {

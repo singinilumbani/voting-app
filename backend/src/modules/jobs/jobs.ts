@@ -1,4 +1,5 @@
 import type { EmailService } from '../../services/email.service.js';
+import type { CloudinaryService } from '../../services/cloudinary.service.js';
 import type {
   AccountLifecycleOptions,
   JobsRepositoryPort,
@@ -11,7 +12,6 @@ const RECORD_BATCH_SIZE = 100;
 const ACCOUNT_BATCH_SIZE = 2;
 
 export interface StationTickResult {
-  registrationsClosed: number;
   votingOpened: number;
   votingClosed: number;
 }
@@ -19,6 +19,7 @@ export interface StationTickResult {
 export interface RetentionPurgeResult {
   voterRecordsDeleted: number;
   deviceRecordsDeleted: number;
+  emailJobsDeleted: number;
   stationsArchived: number;
   accountsDeleted: number;
 }
@@ -36,7 +37,6 @@ export async function stationTick(
   const now = options.now ?? new Date();
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
   const result: StationTickResult = {
-    registrationsClosed: 0,
     votingOpened: 0,
     votingClosed: 0
   };
@@ -47,9 +47,7 @@ export async function stationTick(
       continue;
     }
 
-    if (station.status === 'REG_OPEN') {
-      result.registrationsClosed += 1;
-    } else if (station.status === 'VOTE_OPEN') {
+    if (station.status === 'OPEN') {
       result.votingClosed += 1;
       await repository.extendTemporaryPurgeAt(station.hostId, addDays(now, options.retentionDays));
     } else {
@@ -62,13 +60,15 @@ export async function stationTick(
 
 export async function retentionPurge(
   repository: JobsRepositoryPort,
-  options: RetentionPurgeOptions
+  options: RetentionPurgeOptions,
+  cloudinary?: CloudinaryService
 ): Promise<RetentionPurgeResult> {
   const now = options.now ?? new Date();
   const cutoff = addDays(now, -options.retentionDays);
   const result: RetentionPurgeResult = {
     voterRecordsDeleted: 0,
     deviceRecordsDeleted: 0,
+    emailJobsDeleted: 0,
     stationsArchived: 0,
     accountsDeleted: 0
   };
@@ -77,10 +77,15 @@ export async function retentionPurge(
     cutoff,
     options.batchSize ?? DEFAULT_BATCH_SIZE
   )) {
+    if (cloudinary) {
+      await cloudinary.deleteElectionAssets(station.hostId, station.id);
+    }
     if (
-      station.plan !== 'PREMIUM' &&
-      (station.accountType === 'TEMPORARY' || station.plan === 'PAY_PER_USE')
+      station.accountType === 'TEMPORARY' ||
+      station.plan === 'PAY_PER_USE' ||
+      station.plan === 'FREE'
     ) {
+      result.emailJobsDeleted += await repository.deleteEmailJobs(station.id);
       result.voterRecordsDeleted += await repository.deleteRawVoterBatch(
         station.id,
         cutoff,

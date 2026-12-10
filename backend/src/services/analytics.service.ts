@@ -25,9 +25,9 @@ export class AnalyticsService {
     if (cached) return cached;
 
     const state =
-      station.status === 'VOTE_CLOSED' || station.status === 'ARCHIVED'
+      station.status === 'CLOSED' || station.status === 'ARCHIVED'
         ? 'FINAL'
-        : station.status === 'VOTE_OPEN' &&
+        : station.status === 'OPEN' &&
             (!station.voteStartsAt || station.voteStartsAt.getTime() <= now.getTime())
           ? 'LIVE'
           : 'WAITING';
@@ -41,7 +41,12 @@ export class AnalyticsService {
               ...(await this.repository.countClosedVoteBallots(station.id)),
               ballotsCast: 0
             }
-          : { ballotsCast: 0, approvedVoters: null, possibleDuplicates: 0 }
+          : {
+              ballotsCast: 0,
+              rosterSize: null,
+              invitationCounts: null,
+              possibleDuplicates: 0
+            }
         : station.mode === 'CLOSED_VOTE'
           ? await this.repository.countClosedVoteBallots(station.id)
           : await this.repository.countPublicPollBallots(station.id);
@@ -76,7 +81,7 @@ export class AnalyticsService {
           return {
             candidateId: candidate.id,
             name: candidate.name,
-            imageUrl: candidate.cloudinaryImageUrl,
+            publicId: candidate.cloudinaryPublicId,
             count,
             percentage:
               totalCategoryBallots === 0
@@ -96,13 +101,14 @@ export class AnalyticsService {
       status: station.status,
       state,
       ballotsCast: counts.ballotsCast,
-      approvedVoters: counts.approvedVoters,
+      rosterSize: counts.rosterSize,
+      invitationCounts: counts.invitationCounts,
       turnoutPercent:
-        counts.approvedVoters === null
+        counts.rosterSize === null
           ? null
-          : counts.approvedVoters === 0
+          : counts.rosterSize === 0
             ? 0
-            : Number(((counts.ballotsCast / counts.approvedVoters) * 100).toFixed(2)),
+            : Number(((counts.ballotsCast / counts.rosterSize) * 100).toFixed(2)),
       possibleDuplicates: counts.possibleDuplicates,
       timeRemainingSeconds:
         station.voteEndsAt === null
@@ -122,7 +128,6 @@ export class AnalyticsService {
     return {
       events: events.map((event) => ({
         voterId: event.voterId,
-        fullName: event.fullName,
         checkedInAt: event.votedAt
       })),
       limit: AUDIT_EVENT_LIMIT

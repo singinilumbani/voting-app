@@ -7,7 +7,7 @@ export const candidates = pgTable('candidates', {
     .notNull()
     .references(() => categories.id),
   name: varchar('name', { length: 200 }).notNull(),
-  cloudinaryImageUrl: text('cloudinary_image_url'),
+  cloudinaryPublicId: text('cloudinary_public_id'),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow()
 });

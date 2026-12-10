@@ -16,9 +16,9 @@ export interface VotingRepositoryPort {
   withTransaction<T>(operation: (repository: VotingRepositoryPort) => Promise<T>): Promise<T>;
   findStation(publicId: string, forUpdate?: boolean): Promise<VotingStation | undefined>;
   findVoterByTokenHash(stationId: string, tokenHash: string): Promise<VotingVoter | undefined>;
-  findVoterByPhone(
+  findVoterByEmail(
     stationId: string,
-    phoneNumber: string,
+    email: string,
     forUpdate?: boolean
   ): Promise<VotingVoter | undefined>;
   findVoter(

@@ -7,10 +7,10 @@ describe('DatabaseRateLimiter', () => {
     const repository = new MemoryRateLimitRepository();
     const limiter = new DatabaseRateLimiter(repository, 'secret'.repeat(6), 2, 60_000);
 
-    expect(await limiter.consume('registration:phone:hash', 1_000)).toBe(true);
-    expect(await limiter.consume('registration:phone:hash', 2_000)).toBe(true);
-    expect(await limiter.consume('registration:phone:hash', 3_000)).toBe(false);
-    expect(await limiter.consume('registration:phone:hash', 61_000)).toBe(true);
+    expect(await limiter.consume('voting:token:hash', 1_000)).toBe(true);
+    expect(await limiter.consume('voting:token:hash', 2_000)).toBe(true);
+    expect(await limiter.consume('voting:token:hash', 3_000)).toBe(false);
+    expect(await limiter.consume('voting:token:hash', 61_000)).toBe(true);
     expect(repository.keys()).toHaveLength(1);
     expect(repository.keys()[0]).not.toContain('registration:phone:hash');
   });

@@ -168,16 +168,21 @@ export class StationRepository extends BaseRepository implements StationReposito
       .then((rows) => rows.map((row) => row.activity));
   }
 
-  async countPendingVoters(stationId: string): Promise<number> {
+  async countRosterMembers(stationId: string): Promise<number> {
     const [result] = await this.db
       .select({ count: sql<number>`count(*)::int` })
       .from(registeredVoters)
-      .where(
-        and(
-          eq(registeredVoters.pollingStationId, stationId),
-          eq(registeredVoters.approvalStatus, 'PENDING')
-        )
-      );
+      .where(eq(registeredVoters.pollingStationId, stationId));
+    return result?.count ?? 0;
+  }
+
+  async countUnsents(stationId: string): Promise<number> {
+    const [result] = await this.db
+      .select({
+        count: sql<number>`count(*) filter (where ${registeredVoters.dispatchStatus} IN ('NOT_SENT','QUEUED','FAILED'))::int`
+      })
+      .from(registeredVoters)
+      .where(eq(registeredVoters.pollingStationId, stationId));
     return result?.count ?? 0;
   }
 }

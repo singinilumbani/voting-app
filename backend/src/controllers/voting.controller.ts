@@ -4,8 +4,8 @@ import { AppError, ValidationError } from '../core/app-error.js';
 import type { VotingService } from '../services/voting.service.js';
 
 const enterSchema = z.object({
-  token: z.string().min(1).max(64),
-  phone: z.string().max(100).optional()
+  email: z.string().min(1).max(254),
+  token: z.string().min(1).max(64)
 });
 
 const submitSchema = z
@@ -31,14 +31,14 @@ export class VotingController {
     const input = parseBody(enterSchema, request.body);
     const result = await this.serviceFor(response).enter(
       param(request, 'publicId'),
+      input.email,
       input.token,
-      input.phone,
       request.ip ?? 'unknown'
     );
     if (result.alreadyVoted) {
       response.status(409).json({
         error: {
-          key: 'errors.vote.already_voted',
+          key: 'errors.vote.alreadyVoted',
           requestId: response.locals.requestId ?? 'unavailable'
         },
         ...(result.resultsAccessToken ? { resultsAccessToken: result.resultsAccessToken } : {})
@@ -82,7 +82,7 @@ export class VotingController {
     if (result.alreadyVoted) {
       response.status(409).json({
         error: {
-          key: 'errors.vote.already_voted',
+          key: 'errors.vote.alreadyVoted',
           requestId: response.locals.requestId ?? 'unavailable'
         },
         ...(result.resultsAccessToken ? { resultsAccessToken: result.resultsAccessToken } : {})

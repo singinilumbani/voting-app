@@ -1,11 +1,10 @@
 import type { AppConfig } from '../config/env.js';
 import { AppError, NotFoundError, ValidationError } from '../core/app-error.js';
-import { PUBLIC_POLL, REGISTRATION_WINDOW, VOTER_CAP, VOTING_WINDOW } from '../shared/constants.js';
+import { VOTING_WINDOW } from '../shared/constants.js';
 import { StationLifecycle, type StationMode, type StationStatus } from './station-lifecycle.js';
 import type { StationRepositoryPort, StationRecord } from './station.repository.js';
+import { CloudinaryError, CloudinaryService } from './cloudinary.service.js';
 
-const FREE_TIER_WARNING = 'warnings.station.free_tier_voter_cap';
-const HOUR = 60 * 60 * 1000;
 
 export interface StationServiceDependencies {
   config: Pick<
@@ -15,9 +14,11 @@ export interface StationServiceDependencies {
     | 'cloudinaryApiSecret'
     | 'cloudinaryCloudName'
     | 'cloudinaryUploadFolder'
+    | 'cloudinaryEnvPrefix'
   >;
   now?: () => Date;
   randomBytes?: (size: number) => Uint8Array;
+  cloudinary?: CloudinaryService;
 }
 
 export class StationService {
@@ -42,7 +43,6 @@ export class StationService {
       mode: StationMode;
       resultsVisibility?: 'IMMEDIATE' | 'CONCEALED';
       allowAbstain: boolean;
-      mobileOnly: boolean;
     }
   ) {
     const publicId = Array.from(this.randomBytes(16), (byte) =>
@@ -55,9 +55,7 @@ export class StationService {
       description: input.description?.trim() || null,
       mode: input.mode,
       resultsVisibility: input.resultsVisibility ?? 'CONCEALED',
-      allowAbstain: input.allowAbstain,
-      mobileOnly: input.mobileOnly,
-      voterCap: input.mode === 'PUBLIC_POLL' ? PUBLIC_POLL.ballotCeilingDefault : VOTER_CAP.default
+      allowAbstain: input.allowAbstain
     });
     if (!station) {
       throw new AppError('errors.station.create_failed', 500);
@@ -73,7 +71,6 @@ export class StationService {
       description?: string | null;
       resultsVisibility?: 'IMMEDIATE' | 'CONCEALED';
       allowAbstain?: boolean;
-      mobileOnly?: boolean;
     }
   ) {
     const station = await this.requireOwned(hostId, stationId);
@@ -86,8 +83,7 @@ export class StationService {
       ...(input.resultsVisibility === undefined
         ? {}
         : { resultsVisibility: input.resultsVisibility }),
-      ...(input.allowAbstain === undefined ? {} : { allowAbstain: input.allowAbstain }),
-      ...(input.mobileOnly === undefined ? {} : { mobileOnly: input.mobileOnly })
+      ...(input.allowAbstain === undefined ? {} : { allowAbstain: input.allowAbstain })
     });
     if (!updated) {
       throw new NotFoundError('errors.station.not_found');
@@ -146,19 +142,35 @@ export class StationService {
     hostId: string,
     stationId: string,
     categoryId: string,
-    input: { name: string; picture?: string | null }
+    input: { name: string; stagingPublicId?: string }
   ) {
     const station = await this.requireOwned(hostId, stationId);
-    this.requireStatus(station, ['DRAFT', 'REG_OPEN']);
+    this.requireStatus(station, ['DRAFT']);
     const category = await this.repository.findOwnedCategory(hostId, stationId, categoryId);
     if (!category) {
       throw new NotFoundError('errors.station.category_not_found');
     }
+    let cloudinaryPublicId: string | null = null;
+    const candidateUuid = crypto.randomUUID();
+    if (input.stagingPublicId) {
+      if (!this.dependencies.cloudinary ||
+          !this.dependencies.cloudinary.assertOwnsHostStagingPublicId(hostId, input.stagingPublicId)) {
+        throw new AppError('errors.cloudinary.staging_prefix_invalid', 403);
+      }
+      const target = `${this.dependencies.config.cloudinaryEnvPrefix}/elections/${hostId}/${stationId}/candidates/${candidateUuid}`;
+      try {
+        cloudinaryPublicId = await this.dependencies.cloudinary.rename(input.stagingPublicId, target);
+      } catch (error) {
+        if (error instanceof CloudinaryError) throw new AppError(error.messageKey, 502);
+        throw new AppError('errors.cloudinary.rename_failed', 502);
+      }
+    }
     return this.repository.withTransaction(async (repository) => {
       const candidate = await repository.createCandidate({
+        id: candidateUuid,
         categoryId,
         name: input.name.trim(),
-        cloudinaryImageUrl: input.picture ?? null
+        cloudinaryPublicId
       });
       if (!candidate) {
         throw new AppError('errors.station.candidate_create_failed', 500);
@@ -176,18 +188,32 @@ export class StationService {
     hostId: string,
     stationId: string,
     candidateId: string,
-    input: { name?: string; picture?: string | null }
+    input: { name?: string; stagingPublicId?: string }
   ) {
     const station = await this.requireOwned(hostId, stationId);
-    this.requireStatus(station, ['DRAFT', 'REG_OPEN']);
+    this.requireStatus(station, ['DRAFT']);
     const existing = await this.repository.findOwnedCandidate(hostId, stationId, candidateId);
     if (!existing) {
       throw new NotFoundError('errors.station.candidate_not_found');
     }
+    let cloudinaryPublicId: string | undefined;
+    if (input.stagingPublicId) {
+      if (!this.dependencies.cloudinary ||
+          !this.dependencies.cloudinary.assertOwnsHostStagingPublicId(hostId, input.stagingPublicId)) {
+        throw new AppError('errors.cloudinary.staging_prefix_invalid', 403);
+      }
+      const target = `${this.dependencies.config.cloudinaryEnvPrefix}/elections/${hostId}/${stationId}/candidates/${candidateId}`;
+      try {
+        cloudinaryPublicId = await this.dependencies.cloudinary.rename(input.stagingPublicId, target);
+      } catch (error) {
+        if (error instanceof CloudinaryError) throw new AppError(error.messageKey, 502);
+        throw new AppError('errors.cloudinary.rename_failed', 502);
+      }
+    }
     return this.repository.withTransaction(async (repository) => {
       const candidate = await repository.updateCandidate(candidateId, {
         ...(input.name === undefined ? {} : { name: input.name.trim() }),
-        ...(input.picture === undefined ? {} : { cloudinaryImageUrl: input.picture }),
+        ...(cloudinaryPublicId === undefined ? {} : { cloudinaryPublicId }),
         updatedAt: this.now()
       });
       if (!candidate) {
@@ -212,63 +238,54 @@ export class StationService {
     await this.repository.deleteCandidate(candidateId);
   }
 
-  async signUpload(hostId: string, stationId: string) {
-    const station = await this.requireOwned(hostId, stationId);
-    this.requireStatus(station, ['DRAFT', 'REG_OPEN']);
-    const { cloudinaryApiKey, cloudinaryApiSecret, cloudinaryCloudName, cloudinaryUploadFolder } =
-      this.dependencies.config;
-    if (!cloudinaryApiKey || !cloudinaryApiSecret || !cloudinaryCloudName) {
-      throw new AppError('errors.cloudinary.not_configured', 503);
-    }
-    const timestamp = Math.floor(this.now().getTime() / 1000);
-    const signature = await sha1Hex(
-      `folder=${cloudinaryUploadFolder}&timestamp=${timestamp}${cloudinaryApiSecret}`
-    );
-    return {
-      cloudName: cloudinaryCloudName,
-      apiKey: cloudinaryApiKey,
-      timestamp,
-      signature,
-      folder: cloudinaryUploadFolder
-    };
-  }
-
-  async setRegistrationConfig(
+  async signUpload(
     hostId: string,
     stationId: string,
-    voterCap: number,
-    durationHours: number
+    input: {
+      kind: 'candidate_photo' | 'host_branding';
+      candidateUuid?: string;
+      draftSessionId: string;
+    }
   ) {
     const station = await this.requireOwned(hostId, stationId);
-    if (station.mode !== 'CLOSED_VOTE') {
-      throw new AppError('errors.station.registration_config_mode_invalid', 400);
-    }
     this.requireStatus(station, ['DRAFT']);
-    if (
-      !Number.isInteger(voterCap) ||
-      voterCap < VOTER_CAP.minimum ||
-      voterCap > VOTER_CAP.maximum
-    ) {
-      throw new ValidationError({ reason: 'errors.station.voter_cap_invalid' });
+    if (!this.dependencies.cloudinary) {
+      throw new AppError('errors.cloudinary.not_configured', 503);
     }
-    if (
-      !Number.isInteger(durationHours) ||
-      durationHours < REGISTRATION_WINDOW.minimumMilliseconds / HOUR ||
-      durationHours > REGISTRATION_WINDOW.maximumMilliseconds / HOUR
-    ) {
-      throw new ValidationError({ reason: 'errors.station.registration_duration_invalid' });
+    try {
+      return await this.dependencies.cloudinary.signUpload({
+        kind: input.kind,
+        hostId,
+        stationId,
+        draftSessionId: input.draftSessionId,
+        candidateUuid: input.candidateUuid
+      });
+    } catch (error) {
+      if (error instanceof CloudinaryError) {
+        throw new AppError(error.messageKey, error.messageKey === 'errors.cloudinary.not_configured' ? 503 : 400);
+      }
+      throw new AppError('errors.cloudinary.signing_failed', 500);
     }
-    const updated = await this.repository.updateStation(hostId, stationId, {
-      voterCap,
-      registrationDurationHours: durationHours
-    });
-    if (!updated) {
-      throw new NotFoundError('errors.station.not_found');
+  }
+
+  async updateLogo(hostId: string, stationId: string, stagingPublicId: string) {
+    const station = await this.requireOwned(hostId, stationId);
+    this.requireStatus(station, ['DRAFT']);
+    if (!this.dependencies.cloudinary ||
+        !this.dependencies.cloudinary.assertOwnsHostStagingPublicId(hostId, stagingPublicId)) {
+      throw new AppError('errors.cloudinary.staging_prefix_invalid', 403);
     }
-    return {
-      station: updated,
-      warningKey: this.voterCapWarning(voterCap)
-    };
+    const target = `${this.dependencies.config.cloudinaryEnvPrefix}/elections/${hostId}/${stationId}/branding/logo`;
+    let logoPublicId: string;
+    try {
+      logoPublicId = await this.dependencies.cloudinary.rename(stagingPublicId, target);
+    } catch (error) {
+      if (error instanceof CloudinaryError) throw new AppError(error.messageKey, 502);
+      throw new AppError('errors.cloudinary.rename_failed', 502);
+    }
+    const updated = await this.repository.updateStation(hostId, stationId, { logoPublicId });
+    if (!updated) throw new NotFoundError('errors.station.not_found');
+    return updated;
   }
 
   async setVotingConfig(
@@ -292,12 +309,8 @@ export class StationService {
         throw new ValidationError({ reason: 'errors.station.scheduled_start_invalid' });
       }
       const latestStart =
-        now.getTime() +
-        (station.mode === 'CLOSED_VOTE' ? station.registrationDurationHours * HOUR : 0) +
-        VOTING_WINDOW.startWithinMilliseconds;
-      const earliestStart =
-        now.getTime() +
-        (station.mode === 'CLOSED_VOTE' ? station.registrationDurationHours * HOUR : 0);
+        now.getTime() + VOTING_WINDOW.startWithinMilliseconds;
+      const earliestStart = now.getTime();
       if (input.startsAt.getTime() < earliestStart || input.startsAt.getTime() > latestStart) {
         throw new ValidationError({ reason: 'errors.station.scheduled_start_invalid' });
       }
@@ -321,56 +334,38 @@ export class StationService {
     this.requireStatus(station, ['DRAFT']);
     const categories = await this.repository.listCategories(stationId);
     const candidates = await this.repository.listCandidates(stationId);
-    if (
-      categories.length === 0 ||
-      categories.some(
+    const ballotComplete =
+      categories.length > 0 &&
+      categories.every(
         (category) =>
-          candidates.filter((candidate) => candidate.categoryId === category.id).length < 2
-      )
-    ) {
+          candidates.filter((candidate) => candidate.categoryId === category.id).length >= 2
+      );
+    if (!station.name.trim() || !ballotComplete) {
       throw new ValidationError({ reason: 'errors.station.ballot_incomplete' });
+    }
+    if (
+      station.mode === 'CLOSED_VOTE' &&
+      (await this.repository.countRosterMembers(stationId)) < 1
+    ) {
+      throw new ValidationError({ reason: 'errors.station.roster_required' });
     }
     const now = this.now();
     const voteStartsAt = station.voteStartsAt;
-    if (station.mode === 'PUBLIC_POLL') {
-      const end = voteStartsAt
-        ? station.voteEndsAt
-        : new Date(now.getTime() + station.votingDurationMinutes * 60_000);
-      const scheduled = Boolean(voteStartsAt && voteStartsAt > now);
-      if (
-        scheduled &&
-        voteStartsAt!.getTime() - now.getTime() > VOTING_WINDOW.startWithinMilliseconds
-      ) {
-        throw new ValidationError({ reason: 'errors.station.scheduled_start_invalid' });
-      }
-      const updated = await this.repository.updateStation(hostId, stationId, {
-        isLaunched: true,
-        status: scheduled ? 'DRAFT' : 'VOTE_OPEN',
-        voteStartsAt: voteStartsAt ?? now,
-        voteEndsAt: end ?? new Date(now.getTime() + station.votingDurationMinutes * 60_000)
-      });
-      if (!updated) {
-        throw new NotFoundError('errors.station.not_found');
-      }
-      return this.launchResult(updated);
-    }
-    const regStartsAt = now;
-    const regEndsAt = new Date(now.getTime() + station.registrationDurationHours * HOUR);
+    const scheduled = Boolean(voteStartsAt && voteStartsAt > now);
     if (
-      voteStartsAt &&
-      (voteStartsAt < regEndsAt ||
-        voteStartsAt.getTime() > regEndsAt.getTime() + VOTING_WINDOW.startWithinMilliseconds)
+      scheduled &&
+      voteStartsAt!.getTime() - now.getTime() > VOTING_WINDOW.startWithinMilliseconds
     ) {
       throw new ValidationError({ reason: 'errors.station.scheduled_start_invalid' });
     }
+    const end = voteStartsAt
+      ? station.voteEndsAt
+      : new Date(now.getTime() + station.votingDurationMinutes * 60_000);
     const updated = await this.repository.updateStation(hostId, stationId, {
       isLaunched: true,
-      status: 'REG_OPEN',
-      regStartsAt,
-      regEndsAt,
-      voteEndsAt: voteStartsAt
-        ? new Date(voteStartsAt.getTime() + station.votingDurationMinutes * 60_000)
-        : null
+      status: scheduled ? 'DRAFT' : 'OPEN',
+      voteStartsAt: voteStartsAt ?? now,
+      voteEndsAt: end
     });
     if (!updated) {
       throw new NotFoundError('errors.station.not_found');
@@ -378,75 +373,31 @@ export class StationService {
     return this.launchResult(updated);
   }
 
-  async extendRegistration(hostId: string, stationId: string, additionalHours: number) {
-    const station = await this.requireOwned(hostId, stationId);
-    if (station.mode !== 'CLOSED_VOTE' || station.status !== 'REG_OPEN' || !station.regEndsAt) {
-      throw new AppError('errors.station.registration_not_open', 409);
-    }
-    if (
-      !Number.isInteger(additionalHours) ||
-      additionalHours < 1 ||
-      station.registrationDurationHours + additionalHours >
-        REGISTRATION_WINDOW.maximumMilliseconds / HOUR
-    ) {
-      throw new ValidationError({ reason: 'errors.station.registration_duration_invalid' });
-    }
-    const updated = await this.repository.updateStation(hostId, stationId, {
-      registrationDurationHours: station.registrationDurationHours + additionalHours,
-      regEndsAt: new Date(station.regEndsAt.getTime() + additionalHours * HOUR)
-    });
-    if (!updated) {
-      throw new NotFoundError('errors.station.not_found');
-    }
-    return updated;
-  }
-
-  async updateVoterCap(hostId: string, stationId: string, voterCap: number) {
-    const station = await this.requireOwned(hostId, stationId);
-    if (station.mode !== 'CLOSED_VOTE' || station.status !== 'REG_OPEN') {
-      throw new AppError('errors.station.voter_cap_locked', 409);
-    }
-    if (
-      !Number.isInteger(voterCap) ||
-      voterCap <= station.voterCap ||
-      voterCap > VOTER_CAP.maximum
-    ) {
-      throw new ValidationError({ reason: 'errors.station.voter_cap_invalid' });
-    }
-    const updated = await this.repository.updateStation(hostId, stationId, { voterCap });
-    if (!updated) {
-      throw new NotFoundError('errors.station.not_found');
-    }
-    return { station: updated, warningKey: this.voterCapWarning(voterCap) };
-  }
-
   async startVoting(hostId: string, stationId: string, confirm: boolean) {
     const station = await this.requireOwned(hostId, stationId);
-    if (station.mode !== 'CLOSED_VOTE' || station.status !== 'REG_CLOSED') {
-      throw new AppError('errors.station.registration_not_closed', 409);
-    }
-    const pendingCount = await this.repository.countPendingVoters(stationId);
+    this.requireStatus(station, ['DRAFT']);
+    const unsentCount =
+      station.mode === 'CLOSED_VOTE'
+        ? await this.repository.countUnsents(stationId)
+        : 0;
     if (!confirm) {
       return {
         requiresConfirmation: true,
-        warningKey: 'warnings.station.pending_voters',
-        pendingCount
+        warningKey: station.mode === 'CLOSED_VOTE'
+          ? 'warnings.station.pending_invitations'
+          : 'warnings.station.start_voting',
+        pendingCount: unsentCount,
+        unsentCount
       };
     }
+    await this.validateLaunchRequirements(station);
     const now = this.now();
     const voteStartsAt = station.voteStartsAt ?? now;
     const voteEndsAt =
       station.voteEndsAt ??
       new Date(voteStartsAt.getTime() + station.votingDurationMinutes * 60_000);
-    if (voteStartsAt < now) {
-      throw new ValidationError({ reason: 'errors.station.scheduled_start_invalid' });
-    }
-    const nextStatus: StationStatus = voteStartsAt > now ? 'REG_CLOSED' : 'VOTE_OPEN';
-    const transition = this.lifecycle.transition(
-      station.mode,
-      station.status,
-      nextStatus === 'REG_CLOSED' ? 'VOTE_OPEN' : nextStatus
-    );
+    const nextStatus: StationStatus = voteStartsAt > now ? 'DRAFT' : 'OPEN';
+    const transition = this.lifecycle.transition(station.mode, station.status, nextStatus);
     if (!transition.ok) {
       throw new AppError('errors.station.invalid_transition', 409);
     }
@@ -458,7 +409,7 @@ export class StationService {
     if (!updated) {
       throw new NotFoundError('errors.station.not_found');
     }
-    return { requiresConfirmation: false, station: updated, pendingCount };
+    return { requiresConfirmation: false, station: updated };
   }
 
   async cancel(hostId: string, stationId: string, confirm?: string) {
@@ -476,6 +427,9 @@ export class StationService {
           : 'errors.station.invalid_transition',
         409
       );
+    }
+    if (station.status === 'DRAFT' && this.dependencies.cloudinary) {
+      await this.dependencies.cloudinary.deleteElectionAssets(hostId, stationId);
     }
     const updated = await this.repository.updateStation(hostId, stationId, {
       status: 'CANCELLED',
@@ -495,9 +449,9 @@ export class StationService {
       .filter((station) => {
         const scheduled = this.lifecycle.isScheduled(station, now);
         if (filter === 'Scheduled') return scheduled;
-        if (filter === 'Active') return ['REG_OPEN', 'VOTE_OPEN'].includes(station.status);
+        if (filter === 'Active') return ['OPEN'].includes(station.status);
         if (filter === 'Past')
-          return ['VOTE_CLOSED', 'ARCHIVED', 'CANCELLED'].includes(station.status);
+          return ['CLOSED', 'ARCHIVED', 'CANCELLED'].includes(station.status);
         return true;
       })
       .map((station) => ({ ...station, scheduled: this.lifecycle.isScheduled(station, now) }));
@@ -531,7 +485,7 @@ export class StationService {
     const candidates = await this.repository.listCandidates(station.id);
     const now = this.now();
     const ballotVisible =
-      station.status === 'VOTE_OPEN' &&
+      station.status === 'OPEN' &&
       (!station.voteStartsAt || station.voteStartsAt <= now) &&
       (!station.voteEndsAt || station.voteEndsAt > now);
     return {
@@ -539,11 +493,8 @@ export class StationService {
       name: station.name,
       mode: station.mode,
       status: station.status,
-      regStartsAt: station.regStartsAt,
-      regEndsAt: station.regEndsAt,
       voteStartsAt: station.voteStartsAt,
       voteEndsAt: station.voteEndsAt,
-      mobileOnly: station.mobileOnly,
       allowAbstain: station.allowAbstain,
       resultsVisibility: station.resultsVisibility,
       ...(ballotVisible
@@ -554,7 +505,11 @@ export class StationService {
               displayOrder: category.displayOrder,
               candidates: candidates
                 .filter((candidate) => candidate.categoryId === category.id)
-                .map(({ id, name, cloudinaryImageUrl }) => ({ id, name, cloudinaryImageUrl }))
+                .map(({ id, name, cloudinaryPublicId }) => ({
+                  id,
+                  name,
+                  cloudinaryPublicId
+                }))
             }))
           }
         : {})
@@ -590,25 +545,36 @@ export class StationService {
     }
   }
 
-  private voterCapWarning(voterCap: number) {
-    return voterCap > VOTER_CAP.recommendedFreeTierLimit ? FREE_TIER_WARNING : undefined;
+  private async validateLaunchRequirements(station: StationRecord): Promise<void> {
+    const categories = await this.repository.listCategories(station.id);
+    const candidates = await this.repository.listCandidates(station.id);
+    const ballotComplete =
+      Boolean(station.name.trim()) &&
+      categories.length > 0 &&
+      categories.every(
+        (category) =>
+          candidates.filter((candidate) => candidate.categoryId === category.id).length >= 2
+      );
+    if (!ballotComplete) {
+      throw new ValidationError({ reason: 'errors.station.ballot_incomplete' });
+    }
+    if (
+      station.mode === 'CLOSED_VOTE' &&
+      (await this.repository.countRosterMembers(station.id)) < 1
+    ) {
+      throw new ValidationError({ reason: 'errors.station.roster_required' });
+    }
   }
 
   private launchResult(station: StationRecord) {
     const url = new URL(
-      `/station/${station.publicId}`,
+      `/s/${station.publicId}`,
       this.dependencies.config.appBaseUrl
     ).toString();
     return {
       station,
       publicId: station.publicId,
-      shareLink: url,
-      ...(this.voterCapWarning(station.voterCap) ? { warningKey: FREE_TIER_WARNING } : {})
+      shareLink: url
     };
   }
-}
-
-async function sha1Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

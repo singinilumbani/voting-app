@@ -7,6 +7,7 @@ import { createNeonDbClient } from './db/neon-client.js';
 import { createLogger } from './core/logger.js';
 import { createEmailService } from './services/email.service.js';
 import { runCronJob } from './modules/jobs/runner.js';
+import { EmailRepository } from './repositories/email.repository.js';
 
 const config = loadConfig(env);
 const app = createApp(
@@ -35,7 +36,7 @@ export default {
             controller.cron,
             client,
             config,
-            createEmailService(config, createLogger())
+            createEmailService(config, createLogger(), EmailRepository.fromClient(client))
           );
         } finally {
           await client.close();

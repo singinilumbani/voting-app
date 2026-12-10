@@ -1,0 +1,13 @@
+{
+  "valid": [
+    {
+      "row": { "firstName": "  Mary   Jane ", "lastName": "Phiri", "email": " Mary.Phiri@Example.COM " },
+      "normalized": { "firstName": "Mary Jane", "lastName": "Phiri", "email": "mary.phiri@example.com" }
+    }
+  ],
+  "invalid": [
+    { "row": { "firstName": "", "lastName": "", "email": "" }, "errors": ["MISSING_FIRST_NAME", "MISSING_LAST_NAME", "MISSING_EMAIL"] },
+    { "row": { "firstName": "A", "lastName": "B", "email": "not-an-email" }, "errors": ["INVALID_EMAIL"] },
+    { "row": { "firstName": "A", "lastName": "This name is deliberately longer than one hundred characters and should be rejected because this roster field has a strict maximum length limit", "email": "a@b.com" }, "errors": ["TOO_LONG"] }
+  ]
+}

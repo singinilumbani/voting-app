@@ -64,6 +64,48 @@
       "when": 1792331950148,
       "tag": "0008_loud_black_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796918826162,
+      "tag": "0009_glossy_morbius",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796918826163,
+      "tag": "0010_roster_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796918826164,
+      "tag": "0011_email_dispatcher",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796918826165,
+      "tag": "0012_roster_member_flag",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796918826166,
+      "tag": "0013_cloudinary_public_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796918826167,
+      "tag": "0014_retention_v4",
+      "breakpoints": true
     }
   ]
 }

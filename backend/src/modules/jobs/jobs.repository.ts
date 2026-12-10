@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { BaseRepository } from '../../db/base.repository.js';
 import type { DbClient, DatabaseExecutor } from '../../db/client.js';
 import {
@@ -7,6 +7,7 @@ import {
   castVotes,
   categories,
   deviceRecords,
+  emailJobs,
   emailVerificationTokens,
   passwordResetTokens,
   payments,
@@ -43,7 +44,6 @@ export class JobsRepository extends BaseRepository implements JobsRepositoryPort
         status: pollingStations.status,
         mode: pollingStations.mode,
         isLaunched: pollingStations.isLaunched,
-        regEndsAt: pollingStations.regEndsAt,
         voteStartsAt: pollingStations.voteStartsAt,
         voteEndsAt: pollingStations.voteEndsAt
       })
@@ -51,22 +51,11 @@ export class JobsRepository extends BaseRepository implements JobsRepositoryPort
       .where(
         or(
           and(
-            eq(pollingStations.mode, 'CLOSED_VOTE'),
-            eq(pollingStations.status, 'REG_OPEN'),
-            lte(pollingStations.regEndsAt, now)
-          ),
-          and(
-            eq(pollingStations.mode, 'CLOSED_VOTE'),
-            eq(pollingStations.status, 'REG_CLOSED'),
-            lte(pollingStations.voteStartsAt, now)
-          ),
-          and(
-            eq(pollingStations.mode, 'PUBLIC_POLL'),
             eq(pollingStations.status, 'DRAFT'),
             eq(pollingStations.isLaunched, true),
             lte(pollingStations.voteStartsAt, now)
           ),
-          and(eq(pollingStations.status, 'VOTE_OPEN'), lte(pollingStations.voteEndsAt, now))
+          and(eq(pollingStations.status, 'OPEN'), lte(pollingStations.voteEndsAt, now))
         )
       )
       .orderBy(asc(pollingStations.id))
@@ -75,44 +64,13 @@ export class JobsRepository extends BaseRepository implements JobsRepositoryPort
 
   transitionDueStation(station: StationTransition, now: Date): Promise<{ id: string }[]> {
     const commonConditions = [eq(pollingStations.id, station.id)];
-    if (station.status === 'REG_OPEN') {
-      return this.db
-        .update(pollingStations)
-        .set({ status: 'REG_CLOSED' })
-        .where(
-          and(
-            ...commonConditions,
-            eq(pollingStations.mode, 'CLOSED_VOTE'),
-            eq(pollingStations.status, 'REG_OPEN'),
-            lte(pollingStations.regEndsAt, now)
-          )
-        )
-        .returning({ id: pollingStations.id });
-    }
-
-    if (station.status === 'REG_CLOSED') {
-      return this.db
-        .update(pollingStations)
-        .set({ status: 'VOTE_OPEN' })
-        .where(
-          and(
-            ...commonConditions,
-            eq(pollingStations.mode, 'CLOSED_VOTE'),
-            eq(pollingStations.status, 'REG_CLOSED'),
-            lte(pollingStations.voteStartsAt, now)
-          )
-        )
-        .returning({ id: pollingStations.id });
-    }
-
     if (station.status === 'DRAFT') {
       return this.db
         .update(pollingStations)
-        .set({ status: 'VOTE_OPEN' })
+        .set({ status: 'OPEN' })
         .where(
           and(
             ...commonConditions,
-            eq(pollingStations.mode, 'PUBLIC_POLL'),
             eq(pollingStations.status, 'DRAFT'),
             eq(pollingStations.isLaunched, true),
             lte(pollingStations.voteStartsAt, now)
@@ -123,11 +81,11 @@ export class JobsRepository extends BaseRepository implements JobsRepositoryPort
 
     return this.db
       .update(pollingStations)
-      .set({ status: 'VOTE_CLOSED', closedAt: now })
+      .set({ status: 'CLOSED', closedAt: now })
       .where(
         and(
           ...commonConditions,
-          eq(pollingStations.status, 'VOTE_OPEN'),
+          eq(pollingStations.status, 'OPEN'),
           lte(pollingStations.voteEndsAt, now)
         )
       )
@@ -158,7 +116,7 @@ export class JobsRepository extends BaseRepository implements JobsRepositoryPort
       })
       .from(pollingStations)
       .innerJoin(users, eq(users.id, pollingStations.hostId))
-      .where(and(eq(pollingStations.status, 'VOTE_CLOSED'), lte(pollingStations.closedAt, cutoff)))
+      .where(and(eq(pollingStations.status, 'CLOSED'), lte(pollingStations.closedAt, cutoff)))
       .orderBy(asc(pollingStations.closedAt), asc(pollingStations.id))
       .limit(batchSize);
   }
@@ -230,6 +188,14 @@ export class JobsRepository extends BaseRepository implements JobsRepositoryPort
     return device !== undefined;
   }
 
+  async deleteEmailJobs(stationId: string): Promise<number> {
+    const deleted = await this.db
+      .delete(emailJobs)
+      .where(eq(emailJobs.stationId, stationId))
+      .returning({ id: emailJobs.id });
+    return deleted.length;
+  }
+
   async archiveStation(stationId: string, cutoff: Date): Promise<boolean> {
     const archived = await this.db
       .update(pollingStations)
@@ -237,7 +203,7 @@ export class JobsRepository extends BaseRepository implements JobsRepositoryPort
       .where(
         and(
           eq(pollingStations.id, stationId),
-          eq(pollingStations.status, 'VOTE_CLOSED'),
+          eq(pollingStations.status, 'CLOSED'),
           lte(pollingStations.closedAt, cutoff)
         )
       )
@@ -703,10 +669,13 @@ export class JobsRepository extends BaseRepository implements JobsRepositoryPort
       .where(
         and(
           eq(pollingStations.id, stationId),
-          eq(pollingStations.status, 'VOTE_CLOSED'),
+          eq(pollingStations.status, 'CLOSED'),
           lte(pollingStations.closedAt, cutoff),
-          ne(users.plan, 'PREMIUM'),
-          or(eq(users.accountType, 'TEMPORARY'), eq(users.plan, 'PAY_PER_USE'))
+          or(
+            eq(users.accountType, 'TEMPORARY'),
+            eq(users.plan, 'PAY_PER_USE'),
+            eq(users.plan, 'FREE')
+          )
         )
       )
       .limit(1);

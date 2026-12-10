@@ -5,7 +5,7 @@ interface __BaseEnv_Env {
 	STRICT_RATE_LIMITER: RateLimit;
 	LOOSE_RATE_LIMITER: RateLimit;
 	PUBLIC_POLL_BALLOT_CEILING: "2500";
-	RETENTION_DAYS: "7";
+	RETENTION_DAYS: "4";
 	APP_ENV: string;
 	DB_DRIVER: string;
 	DATABASE_URL: string;

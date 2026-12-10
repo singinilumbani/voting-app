@@ -45,5 +45,6 @@ export interface StationRepositoryPort {
   deleteCandidate(candidateId: string): Promise<void>;
   addActivity(values: typeof activityLog.$inferInsert): Promise<void>;
   listActivity(hostId: string, stationId: string): Promise<ActivityRecord[]>;
-  countPendingVoters(stationId: string): Promise<number>;
+  countRosterMembers(stationId: string): Promise<number>;
+  countUnsents(stationId: string): Promise<number>;
 }

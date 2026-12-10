@@ -16,7 +16,6 @@ export interface StationTransition {
   status: StationStatus;
   mode: StationMode;
   isLaunched: boolean;
-  regEndsAt: Date | null;
   voteStartsAt: Date | null;
   voteEndsAt: Date | null;
 }
@@ -36,6 +35,7 @@ export interface JobsRepositoryPort {
   findRetentionStations(cutoff: Date, batchSize?: number): Promise<RetentionStation[]>;
   deleteRawVoterBatch(stationId: string, cutoff: Date, batchSize?: number): Promise<number>;
   deleteDeviceBatch(stationId: string, cutoff: Date, batchSize?: number): Promise<number>;
+  deleteEmailJobs(stationId: string): Promise<number>;
   hasRawStationData(stationId: string): Promise<boolean>;
   archiveStation(stationId: string, cutoff: Date): Promise<boolean>;
   findTemporaryAccountsDue(now: Date, batchSize?: number): Promise<{ id: string }[]>;

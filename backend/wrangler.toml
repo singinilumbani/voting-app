@@ -6,7 +6,10 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 DB_DRIVER = "neon"
 PUBLIC_POLL_BALLOT_CEILING = "2500"
-RETENTION_DAYS = "7"
+RETENTION_DAYS = "4"
+ROSTER_MAX_MEMBERS = "2500"
+CLOUDINARY_ENV_PREFIX = "dev"
+CLOUDINARY_UPLOAD_FOLDER = "voting-app"
 
 [triggers]
 crons = ["* * * * *", "0 * * * *", "0 0 * * *"]

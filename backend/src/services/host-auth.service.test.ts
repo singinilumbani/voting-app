@@ -40,7 +40,7 @@ describe('HostAuthService', () => {
     expect(result.verificationRequired).toBe(false);
     expect(user?.emailVerifiedAt).toBeNull();
     expect(user?.lastLoginAt).toEqual(fixedNow);
-    expect(user?.purgeAt).toEqual(new Date(fixedNow.getTime() + 7 * 24 * 60 * 60 * 1000));
+    expect(user?.purgeAt).toEqual(new Date(fixedNow.getTime() + 4 * 24 * 60 * 60 * 1000));
     expect(user?.passwordHash).toMatch(/^pbkdf2-sha256\$1000\$/u);
   });
 
@@ -86,7 +86,7 @@ describe('HostAuthService', () => {
       }
     );
     const downgraded = await context.service.changeTier(host.id, 'TEMPORARY', 'DELETE');
-    expect(downgraded.purgeAt).toEqual(new Date(fixedNow.getTime() + 7 * 24 * 60 * 60 * 1000));
+    expect(downgraded.purgeAt).toEqual(new Date(fixedNow.getTime() + 4 * 24 * 60 * 60 * 1000));
     const upgraded = await context.service.changeTier(host.id, 'LONG_TERM', undefined);
     expect(upgraded.purgeAt).toBeNull();
   });
@@ -328,7 +328,8 @@ function createContext(enableEmailVerification: boolean) {
     config: {
       appBaseUrl: 'https://api.example.test',
       passwordHashIterations: 1_000,
-      enableEmailVerification
+      enableEmailVerification,
+      retentionDays: 4
     },
     passwordHasher: hasher,
     emailService: email,

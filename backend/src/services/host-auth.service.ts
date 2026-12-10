@@ -12,6 +12,7 @@ import type { HostProfile, HostAuthRepositoryPort } from './host-auth.repository
 import { EmailDeliveryError, type EmailService } from './email.service.js';
 import type { PasswordHasher } from './password-hasher.js';
 import type { RateLimiter } from './rate-limiter.js';
+import type { CloudinaryService } from './cloudinary.service.js';
 
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const TOKEN_LIFETIME_MS = 60 * 60 * 1000;
@@ -41,10 +42,11 @@ export interface AuthenticatedHost {
 }
 
 export interface HostAuthServiceDependencies {
-  config: Pick<AppConfig, 'appBaseUrl' | 'passwordHashIterations' | 'enableEmailVerification'>;
+  config: Pick<AppConfig, 'appBaseUrl' | 'passwordHashIterations' | 'enableEmailVerification' | 'retentionDays'>;
   passwordHasher: PasswordHasher;
   emailService: EmailService;
   rateLimiter: RateLimiter;
+  cloudinary?: CloudinaryService;
   now?: () => Date;
 }
 
@@ -83,7 +85,9 @@ export class HostAuthService {
           plan: 'FREE',
           lastLoginAt: this.dependencies.config.enableEmailVerification ? null : now,
           emailVerifiedAt: null,
-          purgeAt: input.accountType === 'TEMPORARY' ? addDays(now, 7) : null
+          purgeAt: input.accountType === 'TEMPORARY'
+            ? addDays(now, this.dependencies.config.retentionDays)
+            : null
         });
         if (!user) {
           throw new AppError('errors.internal', 500);
@@ -362,7 +366,7 @@ export class HostAuthService {
         ? null
         : user.accountType === 'TEMPORARY'
           ? user.purgeAt
-          : addDays(this.now(), 7);
+          : addDays(this.now(), this.dependencies.config.retentionDays);
     const updated = await this.repository.updateUser(hostId, {
       accountType,
       purgeAt,
@@ -386,6 +390,19 @@ export class HostAuthService {
   async deleteAccount(hostId: string, confirmation: string): Promise<void> {
     if (confirmation !== 'DELETE') {
       throw new AppError(MESSAGE_KEYS.errors.hostAuth.accountDeletionConfirmationRequired, 400);
+    }
+    const stations = await this.repository.exportAccount(hostId);
+    if (this.dependencies.cloudinary && stations) {
+      const stationIds = Array.isArray(stations.pollingStations)
+        ? stations.pollingStations.map((station) =>
+            typeof station === 'object' && station && 'id' in station
+              ? String(station.id)
+              : ''
+          ).filter(Boolean)
+        : [];
+      for (const stationId of stationIds) {
+        await this.dependencies.cloudinary.deleteElectionAssets(hostId, stationId);
+      }
     }
     if (!(await this.repository.deleteAccount(hostId))) {
       throw new UnauthorizedError();

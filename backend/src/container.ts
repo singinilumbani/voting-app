@@ -21,9 +21,6 @@ import type { RateLimiter } from './services/rate-limiter.js';
 import { StationController } from './controllers/station.controller.js';
 import { StationRepository } from './repositories/station.repository.js';
 import { StationService } from './services/station.service.js';
-import { VoterController } from './controllers/voter.controller.js';
-import { VoterRepository } from './repositories/voter.repository.js';
-import { VoterService } from './services/voter.service.js';
 import { VotingController } from './controllers/voting.controller.js';
 import { VotingRepository } from './repositories/voting.repository.js';
 import { VotingService } from './services/voting.service.js';
@@ -31,6 +28,14 @@ import { AnalyticsController } from './controllers/analytics.controller.js';
 import { AnalyticsRepository } from './repositories/analytics.repository.js';
 import { AnalyticsService } from './services/analytics.service.js';
 import { InMemoryAnalyticsSnapshotCache } from './services/analytics.repository.js';
+import { EmailRepository } from './repositories/email.repository.js';
+import { RosterController } from './controllers/roster.controller.js';
+import { RosterRepository } from './repositories/roster.repository.js';
+import { RosterService } from './services/roster.service.js';
+import { InvitationController } from './controllers/invitation.controller.js';
+import { InvitationService } from './services/invitation.service.js';
+import { EmailDispatcherService } from './services/email.service.js';
+import { CloudinaryService } from './services/cloudinary.service.js';
 
 export function createContainer(
   config: AppConfig,
@@ -50,7 +55,6 @@ export function createContainer(
   const logger = createLogger();
   const passwordHasher =
     options.passwordHasher ?? new Pbkdf2PasswordHasher(config.passwordHashIterations);
-  const emailService = options.emailService ?? createEmailService(config, logger);
   const createRateLimiter = (
     client: DbClient,
     policy: 'strict' | 'loose',
@@ -74,34 +78,39 @@ export function createContainer(
     new HostAuthService(HostAuthRepository.fromClient(client), {
       config,
       passwordHasher,
-      emailService,
+      emailService: options.emailService ??
+        createEmailService(config, logger, EmailRepository.fromClient(client)),
       rateLimiter:
-        options.rateLimiter ?? createRateLimiter(client, 'strict', 'host-auth', 5, 15 * 60 * 1000)
+        options.rateLimiter ?? createRateLimiter(client, 'strict', 'host-auth', 5, 15 * 60 * 1000),
+      cloudinary: new CloudinaryService(config, logger)
     });
-  const stationServiceFactory = (client: DbClient) =>
-    new StationService(StationRepository.fromClient(client), { config });
-  const voterServiceFactory = (client: DbClient) =>
-    new VoterService(VoterRepository.fromClient(client), {
-      config,
-      registrationIpRateLimiter: createRateLimiter(client, 'loose', 'registration-ip', 30, 60_000),
-      registrationPhoneRateLimiter: createRateLimiter(
-        client,
-        'strict',
-        'registration-phone',
-        5,
-        15 * 60_000
-      ),
-      statusRateLimiter: createRateLimiter(client, 'loose', 'status-ip', 40, 60_000)
-    });
+  const stationServiceFactory = (client: DbClient) => {
+    const cloudinary = new CloudinaryService(config, logger);
+    return new StationService(StationRepository.fromClient(client), { config, cloudinary });
+  };
   const votingServiceFactory = (client: DbClient) =>
     new VotingService(VotingRepository.fromClient(client), {
       config,
-      ipRateLimiter: createRateLimiter(client, 'loose', 'voting-ip', 20, 60_000),
-      phoneRateLimiter: createRateLimiter(client, 'strict', 'voting-phone', 5, 15 * 60_000)
+      ipRateLimiter: createRateLimiter(client, 'loose', 'voting-ip', 20, 60_000)
     });
   const analyticsCache = new InMemoryAnalyticsSnapshotCache();
   const analyticsServiceFactory = (client: DbClient) =>
     new AnalyticsService(AnalyticsRepository.fromClient(client), analyticsCache);
+  const rosterServiceFactory = (client: DbClient) =>
+    new RosterService(RosterRepository.fromClient(client), {
+      config,
+      importRateLimiter: createRateLimiter(client, 'strict', 'roster-import', 20, 60 * 60 * 1000),
+      manualRateLimiter: createRateLimiter(client, 'strict', 'roster-manual', 120, 60 * 60 * 1000)
+    });
+  const invitationServiceFactory = (client: DbClient) => {
+    const rosterRepository = RosterRepository.fromClient(client);
+    const dispatcher = new EmailDispatcherService(
+      config,
+      EmailRepository.fromClient(client),
+      logger
+    );
+    return new InvitationService(rosterRepository, dispatcher, config);
+  };
   const databaseClientScope = options.databaseClientScope ?? 'shared';
   const createDatabaseClient = options.createDatabaseClient;
   if (config.databaseUrl && !createDatabaseClient) {
@@ -125,14 +134,16 @@ export function createContainer(
     healthController: new HealthController(healthService),
     hostAuthController: new HostAuthController(config),
     stationController: new StationController(),
-    voterController: new VoterController(),
     votingController: new VotingController(),
     analyticsController: new AnalyticsController(),
+    rosterController: new RosterController(),
+    invitationController: new InvitationController(),
     hostAuthServiceFactory,
     stationServiceFactory,
-    voterServiceFactory,
     votingServiceFactory,
     analyticsServiceFactory,
+    rosterServiceFactory,
+    invitationServiceFactory,
     logger,
     requestTimeoutMs: 30_000,
     ...(databaseClientProvider === undefined ? {} : { databaseClientProvider }),

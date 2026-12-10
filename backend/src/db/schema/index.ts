@@ -4,6 +4,8 @@ export * from './categories.js';
 export * from './cast-votes.js';
 export * from './device-records.js';
 export * from './email-verification-tokens.js';
+export * from './email-jobs.js';
+export * from './email-provider-keys.js';
 export * from './enums.js';
 export * from './password-reset-tokens.js';
 export * from './payments.js';

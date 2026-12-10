@@ -33,8 +33,7 @@ async function main(): Promise<void> {
   async function findOrCreateStation(
     hostId: string,
     name: string,
-    mode: 'PUBLIC_POLL' | 'CLOSED_VOTE',
-    voterCap: number
+    mode: 'PUBLIC_POLL' | 'CLOSED_VOTE'
   ): Promise<void> {
     const existing = await client.db
       .select({ id: pollingStations.id })
@@ -49,8 +48,7 @@ async function main(): Promise<void> {
       publicId: createPublicId(),
       hostId,
       name,
-      mode,
-      voterCap
+      mode
     });
   }
 
@@ -75,8 +73,8 @@ async function main(): Promise<void> {
       throw new Error('Failed to create demo host');
     }
 
-    await findOrCreateStation(demoHost.id, 'Demo Closed Vote', 'CLOSED_VOTE', 500);
-    await findOrCreateStation(demoHost.id, 'Demo Public Poll', 'PUBLIC_POLL', 2500);
+    await findOrCreateStation(demoHost.id, 'Demo Closed Vote', 'CLOSED_VOTE');
+    await findOrCreateStation(demoHost.id, 'Demo Public Poll', 'PUBLIC_POLL');
   } finally {
     await client.close();
   }

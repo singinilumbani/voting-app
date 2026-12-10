@@ -4,6 +4,9 @@ import type { DbClient } from '../../db/client.js';
 import type { EmailService } from '../../services/email.service.js';
 import { accountLifecycle, retentionPurge, stationTick } from './jobs.js';
 import { JobsRepository } from './jobs.repository.js';
+import { EmailRepository } from '../../repositories/email.repository.js';
+import { EmailDispatcherService } from '../../services/email.service.js';
+import { CloudinaryService } from '../../services/cloudinary.service.js';
 
 export const JOB_CRONS = {
   stationTick: '* * * * *',
@@ -29,6 +32,13 @@ export async function runCronJob(
         retentionDays: config.retentionDays
       });
       logger.info({ event: 'jobs.station_tick.completed', ...result });
+      const dispatcher = new EmailDispatcherService(
+        config,
+        EmailRepository.fromClient(client),
+        logger
+      );
+      const emailResult = await dispatcher.processEmailQueue(20);
+      logger.info({ event: 'jobs.email_queue.completed', ...emailResult });
       return;
     }
 
@@ -36,8 +46,10 @@ export async function runCronJob(
       const result = await retentionPurge(repository, {
         now,
         retentionDays: config.retentionDays
-      });
+      }, new CloudinaryService(config, logger));
       logger.info({ event: 'jobs.retention_purge.completed', ...result });
+      const cloudinary = new CloudinaryService(config, logger);
+      await cloudinary.purgeStagingOlderThan();
       return;
     }
 
@@ -47,6 +59,8 @@ export async function runCronJob(
         appBaseUrl: config.appBaseUrl
       });
       logger.info({ event: 'jobs.account_lifecycle.completed', ...result });
+      const cloudinary = new CloudinaryService(config, logger);
+      await cloudinary.purgeStagingOlderThan();
       return;
     }
 
@@ -75,11 +89,23 @@ export async function runAllJobs(
     });
     logger.info({ event: 'jobs.station_tick.completed', ...stationResult });
 
+    const dispatcher = new EmailDispatcherService(
+      config,
+      EmailRepository.fromClient(client),
+      logger
+    );
+    logger.info({
+      event: 'jobs.email_queue.completed',
+      ...await dispatcher.processEmailQueue(20)
+    });
+
     const retentionResult = await retentionPurge(repository, {
       now,
       retentionDays: config.retentionDays
-    });
+    }, new CloudinaryService(config, logger));
     logger.info({ event: 'jobs.retention_purge.completed', ...retentionResult });
+    const cloudinary = new CloudinaryService(config, logger);
+    await cloudinary.purgeStagingOlderThan();
 
     const lifecycleResult = await accountLifecycle(repository, emailService, {
       now,

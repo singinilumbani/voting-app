@@ -19,8 +19,11 @@ describe('loadConfig', () => {
       emailProvider: 'console',
       emailFrom: 'noreply@example.test',
       cloudinaryUploadFolder: 'voting-app',
+      cloudinaryEnvPrefix: 'prod',
       publicPollBallotCeiling: 2_500,
-      retentionDays: 7,
+      rosterMaxMembers: 2_500,
+      emailProviderKeys: [],
+      retentionDays: 4,
       corsOrigins: ['https://app.example', 'https://admin.example']
     });
   });
@@ -87,8 +90,12 @@ describe('loadConfig', () => {
     ).toThrow();
   });
 
-  it('limits raw-data retention to the supported 7-to-14-day window', () => {
-    expect(loadConfig({ RETENTION_DAYS: '14' }).retentionDays).toBe(14);
+  it('limits raw-data retention to the supported 3-to-5-day window', () => {
+    expect(loadConfig({ RETENTION_DAYS: '3' }).retentionDays).toBe(3);
+    expect(loadConfig({ RETENTION_DAYS: '4' }).retentionDays).toBe(4);
+    expect(loadConfig({ RETENTION_DAYS: '5' }).retentionDays).toBe(5);
+    expect(() => loadConfig({ RETENTION_DAYS: '2' })).toThrow();
+    expect(() => loadConfig({ RETENTION_DAYS: '6' })).toThrow();
     expect(() => loadConfig({ RETENTION_DAYS: '6' })).toThrow();
     expect(() => loadConfig({ RETENTION_DAYS: '15' })).toThrow();
   });

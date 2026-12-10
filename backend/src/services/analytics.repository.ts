@@ -6,7 +6,13 @@ export type AnalyticsCandidate = typeof candidates.$inferSelect;
 
 export interface AnalyticsCounts {
   ballotsCast: number;
-  approvedVoters: number | null;
+  rosterSize: number | null;
+  invitationCounts: {
+    sent: number;
+    queued: number;
+    failed: number;
+    notSent: number;
+  } | null;
   possibleDuplicates: number;
 }
 
@@ -18,7 +24,6 @@ export interface AnalyticsVoteCount {
 
 export interface AnalyticsAuditRow {
   voterId: string;
-  fullName: string;
   votedAt: Date;
 }
 
@@ -35,7 +40,7 @@ export interface AnalyticsRepositoryPort {
 export interface AnalyticsLeaderboardCandidate {
   candidateId: string;
   name: string;
-  imageUrl: string | null;
+  publicId: string | null;
   count: number;
   percentage: number;
   isLeader: boolean;
@@ -56,7 +61,13 @@ export interface AnalyticsSnapshot {
   status: AnalyticsStation['status'];
   state: 'WAITING' | 'LIVE' | 'FINAL';
   ballotsCast: number;
-  approvedVoters: number | null;
+  rosterSize: number | null;
+  invitationCounts: {
+    sent: number;
+    queued: number;
+    failed: number;
+    notSent: number;
+  } | null;
   turnoutPercent: number | null;
   possibleDuplicates: number;
   timeRemainingSeconds: number | null;

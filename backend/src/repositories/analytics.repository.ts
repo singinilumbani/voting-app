@@ -41,13 +41,23 @@ export class AnalyticsRepository extends BaseRepository implements AnalyticsRepo
     const [result] = await this.db
       .select({
         ballotsCast: sql<number>`count(*) filter (where ${registeredVoters.hasVoted})::int`,
-        approvedVoters: sql<number>`count(*) filter (where ${registeredVoters.approvalStatus} = 'APPROVED')::int`
+        rosterSize: sql<number>`count(*)::int`,
+        sent: sql<number>`count(*) filter (where ${registeredVoters.dispatchStatus} = 'SENT')::int`,
+        queued: sql<number>`count(*) filter (where ${registeredVoters.dispatchStatus} = 'QUEUED')::int`,
+        failed: sql<number>`count(*) filter (where ${registeredVoters.dispatchStatus} = 'FAILED')::int`,
+        notSent: sql<number>`count(*) filter (where ${registeredVoters.dispatchStatus} = 'NOT_SENT')::int`
       })
       .from(registeredVoters)
       .where(eq(registeredVoters.pollingStationId, stationId));
     return {
       ballotsCast: result?.ballotsCast ?? 0,
-      approvedVoters: result?.approvedVoters ?? 0,
+      rosterSize: result?.rosterSize ?? 0,
+      invitationCounts: {
+        sent: result?.sent ?? 0,
+        queued: result?.queued ?? 0,
+        failed: result?.failed ?? 0,
+        notSent: result?.notSent ?? 0
+      },
       possibleDuplicates: 0
     };
   }
@@ -82,7 +92,12 @@ export class AnalyticsRepository extends BaseRepository implements AnalyticsRepo
         )
         .then(([result]) => result?.possibleDuplicates ?? 0)
     ]);
-    return { ballotsCast: ballots, approvedVoters: null, possibleDuplicates: duplicates };
+    return {
+      ballotsCast: ballots,
+      rosterSize: null,
+      invitationCounts: null,
+      possibleDuplicates: duplicates
+    };
   }
 
   listCategories(stationId: string) {
@@ -120,7 +135,6 @@ export class AnalyticsRepository extends BaseRepository implements AnalyticsRepo
     return this.db
       .select({
         voterId: registeredVoters.id,
-        fullName: registeredVoters.fullName,
         votedAt: registeredVoters.votedAt
       })
       .from(registeredVoters)
@@ -137,7 +151,7 @@ export class AnalyticsRepository extends BaseRepository implements AnalyticsRepo
         rows.flatMap((row) =>
           row.votedAt === null
             ? []
-            : [{ voterId: row.voterId, fullName: row.fullName, votedAt: row.votedAt }]
+            : [{ voterId: row.voterId, votedAt: row.votedAt }]
         )
       );
   }

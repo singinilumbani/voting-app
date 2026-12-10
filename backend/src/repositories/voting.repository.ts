@@ -46,21 +46,21 @@ export class VotingRepository extends BaseRepository implements VotingRepository
         .where(
           and(
             eq(registeredVoters.pollingStationId, stationId),
-            eq(registeredVoters.tokenHash, tokenHash)
+            eq(registeredVoters.votingTokenHash, tokenHash)
           )
         )
         .limit(1)
     );
   }
 
-  findVoterByPhone(stationId: string, phoneNumber: string, forUpdate = false) {
+  findVoterByEmail(stationId: string, email: string, forUpdate = false) {
     const query = this.db
       .select()
       .from(registeredVoters)
       .where(
         and(
           eq(registeredVoters.pollingStationId, stationId),
-          eq(registeredVoters.phoneNumber, phoneNumber)
+          eq(registeredVoters.email, email)
         )
       )
       .limit(1);

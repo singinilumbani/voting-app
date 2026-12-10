@@ -66,7 +66,7 @@ pnpm password:benchmark
 
 See [runtime-spike.md](./runtime-spike.md) for the local Node measurement and its Workers-runtime limitation.
 
-TEMPORARY host accounts receive an initial `purge_at` seven days after signup or tier downgrade. A later election lifecycle must update that deadline to seven days after election completion, as required by the retention specification.
+TEMPORARY host accounts receive an initial `purge_at` after `RETENTION_DAYS` from signup or tier downgrade. Election lifecycle work updates that deadline to `RETENTION_DAYS` after election completion.
 
 ## Closed Vote registration
 

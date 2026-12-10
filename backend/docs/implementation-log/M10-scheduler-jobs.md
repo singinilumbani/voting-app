@@ -41,7 +41,7 @@ Implement idempotent scheduled jobs for station lifecycle transitions, retention
 
 - Based on the user's clarification, raw voter/device data is purged for TEMPORARY and PAY_PER_USE stations; LONG_TERM FREE and PREMIUM station data is retained. PREMIUM stations are archived without raw-data deletion.
 - A TEMPORARY account is deleted only after its associated stations have closed and their retention period has passed. Existing signup and tier-downgrade `purge_at` behavior is retained; the scheduler extends it to at least the station close time plus the configured retention period and blocks deletion while stations are active.
-- `RETENTION_DAYS` defaults to 7 and is constrained to 7–14 days. Voter and device deletions are processed in batches of 100. Station and account work is also bounded.
+- `RETENTION_DAYS` defaults to 4 and is constrained to 3–5 days. Voter and device deletions are processed in batches of 100. Station and account work is also bounded.
 - LONG_TERM hosts receive the inactivity warning at five months and are marked for deletion at six months; this job does not delete LONG_TERM accounts.
 - Notification claims prevent duplicate warning emails across repeat runs, and failed email delivery releases the claim so a later run can retry.
 - Scheduler logs contain job counts only, not names, phone numbers, tokens, or email addresses.
@@ -65,7 +65,7 @@ Implement idempotent scheduled jobs for station lifecycle transitions, retention
 
 1. Apply migrations 0006 and 0007 to any deployment database that has not received them; production was not modified.
 2. Configure the Worker secrets, including `DATABASE_URL` and the email provider credentials/settings, then deploy the Worker to activate the cron schedules.
-3. If required, set `RETENTION_DAYS` between 7 and 14; the default is 7. Review Cloudflare logs after deployment to confirm scheduled invocations and their count-only summaries.
+3. If required, set `RETENTION_DAYS` between 3 and 5; the default is 4. Review Cloudflare logs after deployment to confirm scheduled invocations and their count-only summaries.
 4. Decide whether temporary account deletion should also remove associated remote Cloudinary assets, and implement/configure that cleanup if desired.
 
 ## Open questions

@@ -35,10 +35,14 @@ const configSchema = z
     CLOUDINARY_API_KEY: z.string().optional(),
     CLOUDINARY_API_SECRET: z.string().optional(),
     CLOUDINARY_UPLOAD_FOLDER: z.string().default('voting-app'),
+    CLOUDINARY_ENV_PREFIX: z.enum(['dev', 'prod']).optional(),
     TOKEN_HMAC_SECRET: z.string().min(32).optional(),
     SESSION_SECRET: z.string().min(32).optional(),
+    EMAIL_PAYLOAD_SECRET: z.string().min(32).optional(),
+    EMAIL_PROVIDER_KEYS: z.string().default('[]'),
     PUBLIC_POLL_BALLOT_CEILING: z.coerce.number().int().min(1).default(2500),
-    RETENTION_DAYS: z.coerce.number().int().min(7).max(14).default(7),
+    ROSTER_MAX_MEMBERS: z.coerce.number().int().min(1).max(50000).default(2500),
+    RETENTION_DAYS: z.coerce.number().int().min(3).max(5).default(4),
     CORS_ORIGINS: z
       .string()
       .default('http://localhost:3000')
@@ -71,6 +75,39 @@ const configSchema = z
     }
   });
 
+export type EmailProviderKeyConfig = {
+  id: string;
+  provider: 'brevo' | 'resend' | 'mailjet' | 'console';
+  apiKey: string;
+  apiSecret?: string;
+  from: string;
+  dailyLimit: number;
+};
+
+export function parseEmailProviderKeys(value: string): EmailProviderKeyConfig[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error('EMAIL_PROVIDER_KEYS must be valid JSON');
+  }
+  const schema = z.array(
+    z.object({
+      id: z.string().min(1),
+      provider: z.enum(['brevo', 'resend', 'mailjet', 'console']),
+      apiKey: z.string().min(1).optional().default(''),
+      apiSecret: z.string().optional(),
+      from: z.string().email(),
+      dailyLimit: z.number().int().min(1).max(100000)
+    })
+  );
+  const keys = schema.parse(parsed);
+  if (new Set(keys.map((key) => key.id)).size !== keys.length) {
+    throw new Error('EMAIL_PROVIDER_KEYS contains duplicate ids');
+  }
+  return keys;
+}
+
 export interface AppConfig {
   appEnv: z.infer<typeof configSchema>['APP_ENV'];
   dbDriver: z.infer<typeof configSchema>['DB_DRIVER'];
@@ -87,9 +124,13 @@ export interface AppConfig {
   cloudinaryApiKey?: string;
   cloudinaryApiSecret?: string;
   cloudinaryUploadFolder: string;
+  cloudinaryEnvPrefix: 'dev' | 'prod';
   tokenHmacSecret?: string;
   sessionSecret?: string;
+  emailPayloadSecret?: string;
+  emailProviderKeys: EmailProviderKeyConfig[];
   publicPollBallotCeiling: number;
+  rosterMaxMembers: number;
   retentionDays: number;
   corsOrigins: string[];
 }
@@ -119,11 +160,18 @@ export function loadConfig(source: unknown): AppConfig {
       ? {}
       : { cloudinaryApiSecret: parsed.CLOUDINARY_API_SECRET }),
     cloudinaryUploadFolder: parsed.CLOUDINARY_UPLOAD_FOLDER,
+    cloudinaryEnvPrefix: parsed.CLOUDINARY_ENV_PREFIX ??
+      (parsed.APP_ENV === 'production' ? 'prod' : 'dev'),
     ...(parsed.TOKEN_HMAC_SECRET === undefined
       ? {}
       : { tokenHmacSecret: parsed.TOKEN_HMAC_SECRET }),
     ...(parsed.SESSION_SECRET === undefined ? {} : { sessionSecret: parsed.SESSION_SECRET }),
+    ...(parsed.EMAIL_PAYLOAD_SECRET === undefined
+      ? {}
+      : { emailPayloadSecret: parsed.EMAIL_PAYLOAD_SECRET }),
+    emailProviderKeys: parseEmailProviderKeys(parsed.EMAIL_PROVIDER_KEYS),
     publicPollBallotCeiling: parsed.PUBLIC_POLL_BALLOT_CEILING,
+    rosterMaxMembers: parsed.ROSTER_MAX_MEMBERS,
     retentionDays: parsed.RETENTION_DAYS,
     corsOrigins: parsed.CORS_ORIGINS
   };

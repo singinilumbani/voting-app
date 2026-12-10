@@ -9,8 +9,7 @@ const stationCreateSchema = z.object({
   description: z.string().max(10_000).nullable().optional(),
   mode: z.enum(['PUBLIC_POLL', 'CLOSED_VOTE']),
   resultsVisibility: z.enum(['IMMEDIATE', 'CONCEALED']).optional(),
-  allowAbstain: z.boolean(),
-  mobileOnly: z.boolean()
+  allowAbstain: z.boolean()
 });
 const stationUpdateSchema = stationCreateSchema
   .omit({ mode: true })
@@ -20,15 +19,11 @@ const categorySchema = z.object({ title: z.string().trim().min(1).max(200) });
 const reorderSchema = z.object({ categoryIds: z.array(z.uuid()) });
 const candidateSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  picture: z.string().url().max(2048).nullable().optional()
+  stagingPublicId: z.string().min(1).max(2048).optional()
 });
 const candidateUpdateSchema = candidateSchema
   .partial()
   .refine((value) => Object.keys(value).length > 0);
-const registrationConfigSchema = z.object({
-  voterCap: z.number().int(),
-  durationHours: z.number().int().optional().default(12)
-});
 const votingConfigSchema = z.object({
   startMode: z.enum(['NOW', 'SCHEDULED']),
   startsAt: z.iso.datetime({ offset: true }).optional(),
@@ -36,6 +31,12 @@ const votingConfigSchema = z.object({
 });
 const startVotingSchema = z.object({ confirm: z.boolean().optional().default(false) });
 const cancelSchema = z.object({ confirm: z.string().optional() });
+const signUploadSchema = z.object({
+  kind: z.enum(['candidate_photo', 'host_branding']),
+  candidateUuid: z.uuid().optional(),
+  draftSessionId: z.string().min(1).max(200)
+});
+const logoSchema = z.object({ stagingPublicId: z.string().min(1).max(2048) });
 const listQuerySchema = z.object({
   filter: z.enum(['All', 'Active', 'Scheduled', 'Past']).optional().default('All'),
   search: z.string().max(200).optional().default('')
@@ -130,25 +131,23 @@ export class StationController {
   };
 
   readonly signUpload: RequestHandler = async (request, response) => {
+    const input = parseBody(signUploadSchema, request.body);
     const result = await this.serviceFor(response).signUpload(
       authenticatedHost(response).id,
-      param(request, 'stationId')
+      param(request, 'stationId'),
+      input
     );
     response.status(200).json(result);
   };
 
-  readonly registrationConfig: RequestHandler = async (request, response) => {
-    const input = parseBody(registrationConfigSchema, request.body);
-    const result = await this.serviceFor(response).setRegistrationConfig(
+  readonly updateLogo: RequestHandler = async (request, response) => {
+    const input = parseBody(logoSchema, request.body);
+    const station = await this.serviceFor(response).updateLogo(
       authenticatedHost(response).id,
       param(request, 'stationId'),
-      input.voterCap,
-      input.durationHours
+      input.stagingPublicId
     );
-    response.status(200).json({
-      station: result.station,
-      ...(result.warningKey ? { warningKey: result.warningKey } : {})
-    });
+    response.status(200).json({ station });
   };
 
   readonly votingConfig: RequestHandler = async (request, response) => {
@@ -174,32 +173,6 @@ export class StationController {
       param(request, 'stationId')
     );
     response.status(200).json(result);
-  };
-
-  readonly extendRegistration: RequestHandler = async (request, response) => {
-    const { additionalHours } = parseBody(
-      z.object({ additionalHours: z.number().int() }),
-      request.body
-    );
-    const station = await this.serviceFor(response).extendRegistration(
-      authenticatedHost(response).id,
-      param(request, 'stationId'),
-      additionalHours
-    );
-    response.status(200).json({ station });
-  };
-
-  readonly voterCap: RequestHandler = async (request, response) => {
-    const { voterCap } = parseBody(z.object({ voterCap: z.number().int() }), request.body);
-    const result = await this.serviceFor(response).updateVoterCap(
-      authenticatedHost(response).id,
-      param(request, 'stationId'),
-      voterCap
-    );
-    response.status(200).json({
-      station: result.station,
-      ...(result.warningKey ? { warningKey: result.warningKey } : {})
-    });
   };
 
   readonly startVoting: RequestHandler = async (request, response) => {
