@@ -3,9 +3,7 @@ import { apiFetch } from "./client";
 import {
   ballotEntrySchema,
   ballotSubmitSchema,
-  registrationResponseSchema,
   voteResultsSchema,
-  voterStatusSchema,
 } from "./schemas";
 
 const selectionsSchema = z.array(
@@ -17,43 +15,10 @@ const selectionsSchema = z.array(
 const publicIdSchema = z.string().min(1);
 
 export const votingApi = {
-  register(
-    publicId: string,
-    input: {
-      fullName: string;
-      phone: string;
-      deviceUuid: string;
-      fingerprintHash: string;
-    },
-  ) {
+  enterBallot(publicId: string, input: { token: string }) {
     const id = publicIdSchema.parse(publicId);
     const body = z
-      .object({
-        fullName: z.string().min(1),
-        phone: z.string().min(1),
-        deviceUuid: z.string().uuid(),
-        fingerprintHash: z.string(),
-      })
-      .parse(input);
-    return apiFetch(
-      `/api/v1/public/stations/${encodeURIComponent(id)}/register`,
-      registrationResponseSchema,
-      { method: "POST", body },
-    );
-  },
-  status(publicId: string, token: string) {
-    const id = publicIdSchema.parse(publicId);
-    const body = z.object({ token: z.string().min(1) }).parse({ token });
-    return apiFetch(
-      `/api/v1/public/stations/${encodeURIComponent(id)}/status`,
-      voterStatusSchema,
-      { method: "POST", body },
-    );
-  },
-  enterBallot(publicId: string, input: { token: string; phone?: string }) {
-    const id = publicIdSchema.parse(publicId);
-    const body = z
-      .object({ token: z.string().min(1), phone: z.string().optional() })
+      .object({ token: z.string().min(1) })
       .parse(input);
     return apiFetch(
       `/api/v1/public/stations/${encodeURIComponent(id)}/vote/enter`,

@@ -27,7 +27,6 @@ const emptyStation: StationDto = {
   description: null,
   mode: "PUBLIC_POLL",
   status: "DRAFT",
-  mobileOnly: false,
   allowAbstain: false,
   resultsVisibility: "CONCEALED",
   categories: [],
@@ -42,9 +41,7 @@ const savedDraft: StationWizardDraft = {
     mode: "CLOSED_VOTE",
     resultsVisibility: "CONCEALED",
     allowAbstain: false,
-    mobileOnly: true,
   },
-  registration: { voterCap: "500", durationHours: "12" },
   voting: { startMode: "NOW", startsAt: "", durationMinutes: "720" },
   pendingCategoryTitle: "",
   pendingCandidate: null,
@@ -57,11 +54,8 @@ beforeEach(() => {
   vi.spyOn(stationsApi, "configureVoting").mockResolvedValue({
     station: emptyStation,
   });
-  vi.spyOn(stationsApi, "configureRegistration").mockResolvedValue({
-    station: emptyStation,
-  });
   vi.spyOn(stationsApi, "launch").mockResolvedValue({
-    station: { ...emptyStation, status: "VOTE_OPEN" },
+    station: { ...emptyStation, status: "OPEN" },
     publicId: "public-1",
     shareLink: "https://example.test/s/public-1",
   });
@@ -83,7 +77,7 @@ afterEach(() => {
 });
 
 describe("polling station wizard", () => {
-  it("validates station basics and skips Registration for a Public Poll", async () => {
+  it("validates station basics and skips the Restricted roster step for an Open station", async () => {
     const { container } = render(<StationWizard />);
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findAllByText("Enter a station name.")).toHaveLength(1);

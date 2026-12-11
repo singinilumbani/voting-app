@@ -12,11 +12,6 @@ const stationDraftSchema = z.object({
     mode: z.enum(["PUBLIC_POLL", "CLOSED_VOTE"]),
     resultsVisibility: z.enum(["IMMEDIATE", "CONCEALED"]),
     allowAbstain: z.boolean(),
-    mobileOnly: z.boolean(),
-  }),
-  registration: z.object({
-    voterCap: z.string(),
-    durationHours: z.string(),
   }),
   voting: z.object({
     startMode: z.enum(["NOW", "SCHEDULED"]),

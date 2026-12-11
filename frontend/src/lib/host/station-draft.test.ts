@@ -14,9 +14,7 @@ const draft: StationWizardDraft = {
     mode: "CLOSED_VOTE",
     resultsVisibility: "CONCEALED",
     allowAbstain: false,
-    mobileOnly: true,
   },
-  registration: { voterCap: "500", durationHours: "12" },
   voting: { startMode: "NOW", startsAt: "", durationMinutes: "720" },
   pendingCategoryTitle: "",
   pendingCandidate: null,
@@ -35,14 +33,8 @@ describe("station wizard draft storage", () => {
 
   it("persists in-progress values and can discard a draft", () => {
     const storage = window.localStorage;
-    saveStationDraft(
-      {
-        ...draft,
-        registration: { voterCap: "50001", durationHours: "12" },
-      },
-      storage,
-    );
-    expect(readStationDraft(storage)?.registration.voterCap).toBe("50001");
+    saveStationDraft(draft, storage);
+    expect(readStationDraft(storage)).toEqual(draft);
 
     discardStationDraft(storage);
     expect(readStationDraft(storage)).toBeNull();

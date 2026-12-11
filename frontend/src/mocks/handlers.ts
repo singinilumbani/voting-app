@@ -173,12 +173,10 @@ export const handlers: RequestHandler[] = [
       if (!station.name.toLocaleLowerCase().includes(search)) return false;
       if (filter === "Scheduled") return station.scheduled === true;
       if (filter === "Active") {
-        return ["REG_OPEN", "REGISTRATION_OPEN", "VOTE_OPEN"].includes(
-          station.status.toUpperCase(),
-        );
+        return station.status.toUpperCase() === "OPEN";
       }
       if (filter === "Past") {
-        return ["VOTE_CLOSED", "ARCHIVED", "PURGED", "CANCELLED"].includes(
+        return ["CLOSED", "ARCHIVED", "CANCELLED"].includes(
           station.status.toUpperCase(),
         );
       }
@@ -194,7 +192,6 @@ export const handlers: RequestHandler[] = [
         mode: z.enum(["PUBLIC_POLL", "CLOSED_VOTE"]),
         resultsVisibility: z.enum(["IMMEDIATE", "CONCEALED"]).optional(),
         allowAbstain: z.boolean(),
-        mobileOnly: z.boolean(),
       })
       .safeParse(await request.json());
     if (!body.success) {
@@ -214,9 +211,7 @@ export const handlers: RequestHandler[] = [
       regEndsAt: null,
       voteStartsAt: null,
       voteEndsAt: null,
-      registeredCount: 0,
       ballotsCast: 0,
-      voterCap: 500,
       categories: [],
     };
     mockStations = [...mockStations, station];
@@ -231,61 +226,6 @@ export const handlers: RequestHandler[] = [
           { status: 404 },
         );
   }),
-  http.get("/api/v1/host/stations/:stationId/voters", ({ params, request }) => {
-    const station = findMockStation(String(params.stationId));
-    if (!station) {
-      return HttpResponse.json(
-        { error: { key: "errors.station.not_found" } },
-        { status: 404 },
-      );
-    }
-    const query = new URL(request.url).searchParams;
-    const page = Number(query.get("page") ?? 1);
-    return HttpResponse.json({
-      voters: [],
-      counts: {
-        pending: 0,
-        approved: 0,
-        rejected: 0,
-        revoked: 0,
-        voted: 0,
-        cap: station.voterCap ?? 500,
-      },
-      total: 0,
-      page,
-      pageSize: 25,
-    });
-  }),
-  http.get(
-    "/api/v1/host/stations/:stationId/voters/integrity",
-    ({ params }) => {
-      const station = findMockStation(String(params.stationId));
-      return station
-        ? HttpResponse.json({
-            approvedVoters: station.approvedVoters ?? 0,
-            ballotsCast: station.ballotsCast ?? 0,
-            abstentions: 0,
-            possibleDuplicates: 0,
-            alert: (station.ballotsCast ?? 0) > (station.approvedVoters ?? 0),
-          })
-        : HttpResponse.json(
-            { error: { key: "errors.station.not_found" } },
-            { status: 404 },
-          );
-    },
-  ),
-  http.get(
-    "/api/v1/host/stations/:stationId/voters/export.csv",
-    ({ params }) =>
-      findMockStation(String(params.stationId))
-        ? new HttpResponse("full_name,phone_number,status\n", {
-            headers: { "Content-Type": "text/csv" },
-          })
-        : HttpResponse.json(
-            { error: { key: "errors.station.not_found" } },
-            { status: 404 },
-          ),
-  ),
   http.get(
     "/api/v1/host/stations/:stationId/analytics/snapshot",
     ({ params }) => {
@@ -297,14 +237,12 @@ export const handlers: RequestHandler[] = [
         );
       }
       const status = station.status.toUpperCase();
-      const state = ["VOTE_OPEN", "VOTING_OPEN"].includes(status)
+      const state = status === "OPEN"
         ? "LIVE"
-        : ["VOTE_CLOSED", "VOTING_CLOSED", "ARCHIVED"].includes(status)
+        : ["CLOSED", "ARCHIVED"].includes(status)
           ? "FINAL"
           : "WAITING";
       const now = new Date();
-      const approvedVoters =
-        station.mode === "CLOSED_VOTE" ? (station.approvedVoters ?? 0) : null;
       const ballotsCast = station.ballotsCast ?? 0;
       return HttpResponse.json({
         stationId: station.id ?? station.stationId ?? String(params.stationId),
@@ -313,13 +251,6 @@ export const handlers: RequestHandler[] = [
         status: station.status,
         state,
         ballotsCast,
-        approvedVoters,
-        turnoutPercent:
-          approvedVoters === null
-            ? null
-            : approvedVoters > 0
-              ? (ballotsCast / approvedVoters) * 100
-              : 0,
         possibleDuplicates: 0,
         timeRemainingSeconds:
           state === "LIVE" && station.voteEndsAt
@@ -380,7 +311,6 @@ export const handlers: RequestHandler[] = [
           description: z.string().nullable().optional(),
           resultsVisibility: z.enum(["IMMEDIATE", "CONCEALED"]).optional(),
           allowAbstain: z.boolean().optional(),
-          mobileOnly: z.boolean().optional(),
         })
         .safeParse(await request.json());
       if (!station || !body.success) {
@@ -598,31 +528,6 @@ export const handlers: RequestHandler[] = [
     });
   }),
   http.put(
-    "/api/v1/host/stations/:stationId/registration-config",
-    async ({ params, request }) => {
-      const station = findMockStation(String(params.stationId));
-      const body = z
-        .object({
-          voterCap: z.number().int().min(2).max(50_000),
-          durationHours: z.number().int().min(1).max(24).optional(),
-        })
-        .safeParse(await request.json());
-      if (!station || !body.success) {
-        return HttpResponse.json(
-          { error: { key: "errors.validation.failed" } },
-          { status: 400 },
-        );
-      }
-      const updated = {
-        ...station,
-        voterCap: body.data.voterCap,
-        registrationDurationHours: body.data.durationHours ?? 12,
-      };
-      replaceMockStation(updated);
-      return HttpResponse.json({ station: updated });
-    },
-  ),
-  http.put(
     "/api/v1/host/stations/:stationId/voting-config",
     async ({ params, request }) => {
       const station = findMockStation(String(params.stationId));
@@ -660,7 +565,7 @@ export const handlers: RequestHandler[] = [
     const publicId = station.publicId;
     const updated = {
       ...station,
-      status: station.mode === "CLOSED_VOTE" ? "REG_OPEN" : "VOTE_OPEN",
+      status: "OPEN",
     };
     replaceMockStation(updated);
     return HttpResponse.json({
@@ -673,67 +578,6 @@ export const handlers: RequestHandler[] = [
     HttpResponse.json({
       activity: mockStationActivity.get(String(params.stationId)) ?? [],
     }),
-  ),
-  http.post(
-    "/api/v1/host/stations/:stationId/extend-registration",
-    async ({ params, request }) => {
-      const station = findMockStation(String(params.stationId));
-      const body = z
-        .object({ additionalHours: z.number().int().positive().max(24) })
-        .safeParse(await request.json());
-      if (!station || !body.success) {
-        return HttpResponse.json(
-          { error: { key: "errors.validation.failed" } },
-          { status: 400 },
-        );
-      }
-      if (
-        station.status !== "REG_OPEN" &&
-        station.status !== "REGISTRATION_OPEN"
-      ) {
-        return HttpResponse.json(
-          { error: { key: "errors.station.registration_not_open" } },
-          { status: 409 },
-        );
-      }
-      const end = station.regEndsAt
-        ? Date.parse(station.regEndsAt)
-        : Date.now();
-      const updated = {
-        ...station,
-        regEndsAt: new Date(
-          end + body.data.additionalHours * 60 * 60 * 1000,
-        ).toISOString(),
-      };
-      replaceMockStation(updated);
-      addMockStationActivity(String(params.stationId), "REGISTRATION_EXTENDED");
-      return HttpResponse.json({ station: updated });
-    },
-  ),
-  http.patch(
-    "/api/v1/host/stations/:stationId/voter-cap",
-    async ({ params, request }) => {
-      const station = findMockStation(String(params.stationId));
-      const body = z
-        .object({ voterCap: z.number().int().min(2).max(50_000) })
-        .safeParse(await request.json());
-      if (!station || !body.success) {
-        return HttpResponse.json(
-          { error: { key: "errors.validation.failed" } },
-          { status: 400 },
-        );
-      }
-      if (body.data.voterCap <= (station.voterCap ?? 0)) {
-        return HttpResponse.json(
-          { error: { key: "errors.station.voter_cap_locked" } },
-          { status: 409 },
-        );
-      }
-      const updated = { ...station, voterCap: body.data.voterCap };
-      replaceMockStation(updated);
-      addMockStationActivity(String(params.stationId), "VOTER_CAP_INCREASED");
-      return HttpResponse.json({ station: updated });
-    },
   ),
   http.post(
     "/api/v1/host/stations/:stationId/start-voting",
@@ -756,7 +600,7 @@ export const handlers: RequestHandler[] = [
           pendingCount,
         });
       }
-      const updated = { ...station, status: "VOTE_OPEN" };
+      const updated = { ...station, status: "OPEN" };
       replaceMockStation(updated);
       addMockStationActivity(String(params.stationId), "VOTING_STARTED");
       return HttpResponse.json({
@@ -779,7 +623,7 @@ export const handlers: RequestHandler[] = [
           { status: 400 },
         );
       }
-      if (station.status === "VOTE_OPEN" && body.data.confirm !== "CANCEL") {
+      if (station.status === "OPEN" && body.data.confirm !== "CANCEL") {
         return HttpResponse.json(
           { error: { key: "errors.station.cancel_confirmation_required" } },
           { status: 409 },
@@ -813,7 +657,6 @@ export const handlers: RequestHandler[] = [
             regEndsAt: station.regEndsAt ?? null,
             voteStartsAt: station.voteStartsAt ?? null,
             voteEndsAt: station.voteEndsAt ?? null,
-            mobileOnly: station.mobileOnly,
             allowAbstain: station.allowAbstain,
             resultsVisibility: station.resultsVisibility,
             categories: station.categories ?? [],
@@ -825,12 +668,11 @@ export const handlers: RequestHandler[] = [
           publicId: String(params.publicId),
           name: messages.mocks.stationName,
           mode: "PUBLIC_POLL",
-          status: "VOTE_OPEN",
+          status: "OPEN",
           regStartsAt: null,
           regEndsAt: null,
           voteStartsAt: messages.mocks.timestamp,
           voteEndsAt: messages.mocks.nextDayTimestamp,
-          mobileOnly: false,
           allowAbstain: false,
           resultsVisibility: "IMMEDIATE",
           categories: [],
@@ -839,51 +681,10 @@ export const handlers: RequestHandler[] = [
     },
   ),
   http.post(
-    "/api/v1/public/stations/:publicId/register",
-    async ({ request }) => {
-      const body = z
-        .object({
-          fullName: z.string().min(1),
-          phone: z.string().min(1),
-          deviceUuid: z.string().uuid(),
-          fingerprintHash: z.string(),
-        })
-        .safeParse(await request.json());
-      if (!body.success) {
-        return HttpResponse.json(
-          { error: { key: "errors.validation.failed" } },
-          { status: 400 },
-        );
-      }
-      return HttpResponse.json(
-        {
-          token: "TK-K7QM-2XD9-4HNP",
-          status: "PENDING",
-        },
-        { status: 201 },
-      );
-    },
-  ),
-  http.post(
-    "/api/v1/public/stations/:publicId/status",
-    async ({ request }) => {
-      const body = z
-        .object({ token: z.string().min(1) })
-        .safeParse(await request.json());
-      if (!body.success) {
-        return HttpResponse.json(
-          { error: { key: "errors.validation.failed" } },
-          { status: 400 },
-        );
-      }
-      return HttpResponse.json({ status: "PENDING" });
-    },
-  ),
-  http.post(
     "/api/v1/public/stations/:publicId/vote/enter",
     async ({ request }) => {
       const body = z
-        .object({ token: z.string().min(1), phone: z.string().optional() })
+        .object({ token: z.string().min(1) })
         .safeParse(await request.json());
       if (!body.success) {
         return HttpResponse.json(

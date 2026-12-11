@@ -34,17 +34,13 @@ function statusStyle(
   status: string,
 ): "neutral" | "success" | "warning" | "error" {
   const normalized = status.toUpperCase();
-  if (["VOTE_OPEN", "REGISTRATION_OPEN", "REG_OPEN"].includes(normalized)) {
+  if (normalized === "OPEN") {
     return "success";
   }
-  if (
-    ["DRAFT", "SCHEDULED", "REGISTRATION_CLOSED", "REG_CLOSED"].includes(
-      normalized,
-    )
-  ) {
+  if (normalized === "DRAFT") {
     return "warning";
   }
-  if (["CANCELLED", "PURGED"].includes(normalized)) return "error";
+  if (normalized === "CANCELLED") return "error";
   return "neutral";
 }
 
@@ -110,10 +106,7 @@ function StationCard({ station }: Readonly<{ station: StationDto }>) {
   const router = useRouter();
   const date = keyDate(station);
   const stationId = station.id ?? station.stationId;
-  const count =
-    station.mode === "CLOSED_VOTE"
-      ? (station.registeredCount ?? station.approvedVoters ?? 0)
-      : (station.ballotsCast ?? 0);
+  const count = station.ballotsCast ?? 0;
 
   return (
     <M3Card className="station-card">
@@ -144,9 +137,7 @@ function StationCard({ station }: Readonly<{ station: StationDto }>) {
           </time>
         )}
         <span>
-          {station.mode === "CLOSED_VOTE"
-            ? t("station.registeredCount", { count })
-            : t("station.ballotsCast", { count })}
+          {t("station.ballotsCast", { count })}
         </span>
       </button>
     </M3Card>

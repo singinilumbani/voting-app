@@ -91,7 +91,6 @@ export async function createAndLaunchStation(
   options: {
     name: string;
     mode: "CLOSED_VOTE" | "PUBLIC_POLL";
-    mobileOnly: boolean;
   },
 ): Promise<{ publicId: string; shareLink: string }> {
   await mockCloudinaryUpload(page);
@@ -100,18 +99,12 @@ export async function createAndLaunchStation(
   await page.getByRole("textbox", { name: "Station name" }).fill(options.name);
   await page
     .getByRole("radio", {
-      name: options.mode === "CLOSED_VOTE" ? /Closed Vote/ : /Public Poll/,
+      name: options.mode === "CLOSED_VOTE" ? /Restricted \(Mode A\)/ : /Open \(Mode B\)/,
     })
     .check();
   await page
     .getByRole("radio", { name: "Immediate live results" })
     .check();
-  const mobileToggle = page.getByRole("switch", { name: "Mobile devices only" });
-  if (await mobileToggle.isChecked()) {
-    if (!options.mobileOnly) await mobileToggle.click();
-  } else if (options.mobileOnly) {
-    await mobileToggle.click();
-  }
   await page.getByRole("button", { name: "Next" }).click();
 
   await page

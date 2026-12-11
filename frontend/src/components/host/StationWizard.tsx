@@ -28,7 +28,6 @@ import {
 import { useCurrentTime } from "@/lib/host/use-current-time";
 import {
   parseVotingConfiguration,
-  registrationFormSchema,
   stationBasicsSchema,
 } from "@/lib/host/station-validation";
 import { stationsApi } from "@/lib/api/stations";
@@ -60,11 +59,6 @@ function freshDraft(): StationWizardDraft {
       mode: "PUBLIC_POLL",
       resultsVisibility: "CONCEALED",
       allowAbstain: false,
-      mobileOnly: false,
-    },
-    registration: {
-      voterCap: String(STATION_LIMITS.registration.defaultVoters),
-      durationHours: String(STATION_LIMITS.registration.defaultDurationHours),
     },
     voting: {
       startMode: "NOW",
@@ -150,7 +144,7 @@ export function StationWizard({
       { index: 1, label: t("station.steps.positions") },
       { index: 2, label: t("station.steps.nominees") },
       ...(draft.basics.mode === "CLOSED_VOTE"
-        ? [{ index: 3, label: t("station.steps.registration") }]
+        ? [{ index: 3, label: t("station.steps.roster") }]
         : []),
       { index: 4, label: t("station.steps.voting") },
     ],
@@ -172,16 +166,6 @@ export function StationWizard({
         resultsVisibility:
           stationDto.resultsVisibility ?? current.basics.resultsVisibility,
         allowAbstain: stationDto.allowAbstain ?? false,
-        mobileOnly: stationDto.mobileOnly ?? stationDto.mode === "CLOSED_VOTE",
-      },
-      registration: {
-        voterCap: String(
-          stationDto.voterCap ?? STATION_LIMITS.registration.defaultVoters,
-        ),
-        durationHours: String(
-          stationDto.registrationDurationHours ??
-            STATION_LIMITS.registration.defaultDurationHours,
-        ),
       },
       voting: {
         startMode: stationDto.scheduled ? "SCHEDULED" : "NOW",
@@ -300,17 +284,6 @@ export function StationWizard({
     setDraft((current) => ({
       ...current,
       basics: { ...current.basics, ...patch },
-    }));
-    setPersistDraft(true);
-    setDirty(true);
-  }
-
-  function updateRegistration(
-    patch: Partial<StationWizardDraft["registration"]>,
-  ) {
-    setDraft((current) => ({
-      ...current,
-      registration: { ...current.registration, ...patch },
     }));
     setPersistDraft(true);
     setDirty(true);
@@ -571,25 +544,6 @@ export function StationWizard({
     }
   }
 
-  async function saveRegistrationAndContinue() {
-    if (!activeStationId) return;
-    const parsed = registrationFormSchema.safeParse(draft.registration);
-    if (!parsed.success) {
-      setError("station.validation.registration");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await stationsApi.configureRegistration(activeStationId, parsed.data);
-      moveToStep(4);
-    } catch (failure) {
-      setError(errorKey(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function launchStation() {
     if (!activeStationId) return;
     setBusy(true);
@@ -699,21 +653,14 @@ export function StationWizard({
       return;
     }
     if (draft.step === 3) {
-      await saveRegistrationAndContinue();
+      moveToStep(4);
     }
   }
 
-  const currentRegistrationDuration =
-    Number(draft.registration.durationHours) || 0;
   const scheduleEarliest =
     now === null
       ? null
-      : new Date(
-          now +
-            (draft.basics.mode === "CLOSED_VOTE"
-              ? currentRegistrationDuration * 60 * 60 * 1000
-              : 0),
-        );
+      : new Date(now);
   const scheduleLatest = scheduleEarliest
     ? new Date(
         scheduleEarliest.getTime() +
@@ -730,9 +677,6 @@ export function StationWizard({
     draft.basics.mode === "PUBLIC_POLL"
       ? t("station.mode.publicDescription")
       : t("station.mode.closedDescription");
-  const showLargeVoterNotice =
-    Number(draft.registration.voterCap) >
-    STATION_LIMITS.registration.recommendedVoters;
 
   if (!ready) {
     return <p role="status">{t("station.loading")}</p>;
@@ -865,7 +809,7 @@ export function StationWizard({
                     name="station-mode"
                     checked={draft.basics.mode === "PUBLIC_POLL"}
                     onChange={() =>
-                      updateBasics({ mode: "PUBLIC_POLL", mobileOnly: false })
+                      updateBasics({ mode: "PUBLIC_POLL" })
                     }
                   />
                   <span>{t("station.mode.public")}</span>
@@ -877,7 +821,7 @@ export function StationWizard({
                     name="station-mode"
                     checked={draft.basics.mode === "CLOSED_VOTE"}
                     onChange={() =>
-                      updateBasics({ mode: "CLOSED_VOTE", mobileOnly: true })
+                      updateBasics({ mode: "CLOSED_VOTE" })
                     }
                   />
                   <span>{t("station.mode.closed")}</span>
@@ -916,11 +860,6 @@ export function StationWizard({
                 onCheckedChange={(allowAbstain) =>
                   updateBasics({ allowAbstain })
                 }
-              />
-              <Toggle
-                label={t("station.mobileOnly")}
-                checked={draft.basics.mobileOnly}
-                onCheckedChange={(mobileOnly) => updateBasics({ mobileOnly })}
               />
               <WizardNavigation
                 backLabel={t("station.dashboard")}
@@ -1155,36 +1094,12 @@ export function StationWizard({
               className="station-wizard__form"
               onSubmit={(event) => {
                 event.preventDefault();
-                void saveRegistrationAndContinue();
+                moveToStep(4);
               }}
             >
-              <NumberField
-                label={t("station.voterCount")}
-                value={draft.registration.voterCap}
-                min={STATION_LIMITS.registration.minimumVoters}
-                max={STATION_LIMITS.registration.maximumVoters}
-                onChange={(event) =>
-                  updateRegistration({ voterCap: event.currentTarget.value })
-                }
-                required
-              />
-              {showLargeVoterNotice && (
-                <M3Banner variant="warning">
-                  {t("station.largeVoterListNotice")}
-                </M3Banner>
-              )}
-              <NumberField
-                label={t("station.registrationDuration")}
-                value={draft.registration.durationHours}
-                min={STATION_LIMITS.registration.minimumDurationHours}
-                max={STATION_LIMITS.registration.maximumDurationHours}
-                onChange={(event) =>
-                  updateRegistration({
-                    durationHours: event.currentTarget.value,
-                  })
-                }
-                required
-              />
+              <M3Banner variant="info">
+                {t("station.rosterPending")}
+              </M3Banner>
               <WizardNavigation
                 backLabel={t("common.back")}
                 nextLabel={t("common.next")}
@@ -1214,12 +1129,7 @@ export function StationWizard({
                     name="voting-start"
                     checked={draft.voting.startMode === "SCHEDULED"}
                     onChange={() => {
-                      const earliest = new Date(
-                        Date.now() +
-                          (draft.basics.mode === "CLOSED_VOTE"
-                            ? currentRegistrationDuration * 60 * 60 * 1000
-                            : 0),
-                      );
+                      const earliest = new Date(Date.now());
                       updateVoting({
                         startMode: "SCHEDULED",
                         startsAt: localDateTimeValue(earliest),
@@ -1262,18 +1172,6 @@ export function StationWizard({
                       `station.mode.${draft.basics.mode === "PUBLIC_POLL" ? "public" : "closed"}`,
                     )}
                   </dd>
-                  {draft.basics.mode === "CLOSED_VOTE" && (
-                    <>
-                      <dt>{t("station.voterCount")}</dt>
-                      <dd>{draft.registration.voterCap}</dd>
-                      <dt>{t("station.registrationDuration")}</dt>
-                      <dd>
-                        {t("station.hoursValue", {
-                          count: Number(draft.registration.durationHours),
-                        })}
-                      </dd>
-                    </>
-                  )}
                   <dt>{t("station.positionCount")}</dt>
                   <dd>{categories.length}</dd>
                   <dt>{t("station.votingDuration")}</dt>

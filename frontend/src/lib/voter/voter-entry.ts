@@ -6,16 +6,11 @@ export type VoterEntryStation = Readonly<{
 
 export function getVoterEntryRoute(
   station: VoterEntryStation,
-): "/register" | "/ballot" | null {
+): "/vote" | "/ballot" | null {
   const status = station.status.toUpperCase();
   if (station.mode === "CLOSED_VOTE") {
-    if (status === "REG_OPEN" || status === "REGISTRATION_OPEN") {
-      return "/register";
-    }
-    if (status === "VOTE_OPEN" || status === "VOTING_OPEN") {
-      return "/ballot";
-    }
-  } else if (status === "VOTE_OPEN" || status === "VOTING_OPEN") {
+    if (status === "OPEN") return "/vote";
+  } else if (status === "OPEN") {
     return "/ballot";
   }
   return null;

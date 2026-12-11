@@ -1,7 +1,7 @@
 {
   "metadata": {
     "title": "Voting App",
-    "description": "A clear way to host and join community votes."
+    "description": "A secure platform for university societies, churches, SACCOs, award hosts and SMEs."
   },
   "common": {
     "back": "Back",
@@ -14,7 +14,7 @@
   },
   "home": {
     "title": "Voting App",
-    "description": "A clearer, more accessible way to host and join a vote.",
+    "description": "A secure and accessible voting platform for non-SRC university societies, churches, SACCOs, award hosts and SMEs. University of Malawi is an example of the communities we serve.",
     "signInSignUp": "Sign In / Sign Up",
     "joinTitle": "Join a poll",
     "joinDescription": "Paste a poll link or enter its code to continue.",
@@ -30,6 +30,7 @@
       "insightful": "Useful results",
       "insightfulDescription": "Hosts can follow participation and results."
     },
+    "audience": "Built for non-SRC university societies, churches, SACCOs, award hosts and SMEs.",
     "terms": "Terms of Use",
     "privacy": "Privacy Policy"
   },
@@ -56,12 +57,12 @@
     "accountType": "Account type",
     "temporaryAccount": "Temporary Account",
     "longTermAccount": "Long-Term Account",
-    "temporarySummary": "Account and data deleted 7 days after your election.",
+    "temporarySummary": "Account and associated polling data deleted 3–5 days after your election concludes.",
     "longTermSummary": "Keep your account active by signing in every 6 months.",
     "temporaryNoticeTitle": "Temporary Account notice",
-    "temporaryNotice": "Notice: Temporary Accounts and all associated polling data, candidate media, voter records, and election analytics will be permanently deleted 7 days after your election concludes. Please ensure you export all required reports prior to expiration.",
+    "temporaryNotice": "Notice: Temporary Accounts and all associated polling data, candidate media, voter records, and election analytics will be permanently deleted 3–5 days after your election concludes. Please ensure you export all required reports prior to expiration.",
     "longTermNoticeTitle": "Long-Term Account notice",
-    "longTermNotice": "Notice: Your account profile will remain active indefinitely, provided you log in at least once every 6 months. Historical election results require an active Premium Package subscription to be archived permanently. Free accounts must log in periodically to prevent inactivity purging.",
+    "longTermNotice": "Notice: Your account profile will remain active indefinitely, provided you log in at least once every 6 months. Historical election results require an active Premium Package subscription to be archived permanently. Free accounts must log in periodically to prevent inactivity purging. Past results and candidate media for free Long-Term Accounts are purged 3–5 days after the election unless the host has Premium.",
     "signupStep1": "Step 1 of 2",
     "signupStep2": "Step 2 of 2",
     "passwordRulesTitle": "Password requirements",
@@ -123,7 +124,7 @@
     "confirmDeleteTitle": "Delete your account?",
     "confirmDeleteDescription": "This permanently deletes your account and all associated data.",
     "confirmTierTitle": "Confirm account type change",
-    "confirmTierDescription": "Changing to a Temporary Account makes your account and associated data subject to deletion 7 days after your election concludes.",
+    "confirmTierDescription": "Changing to a Temporary Account makes your account and associated data subject to deletion 3–5 days after your election concludes.",
     "confirmWordLabel": "Type DELETE to confirm",
     "confirmDeleteButton": "Delete account",
     "confirmTierButton": "Confirm change",
@@ -139,10 +140,10 @@
     "description": "Description",
     "mode": {
       "title": "Voting mode",
-      "public": "Public Poll",
-      "publicDescription": "Anyone with the public link can vote without registering.",
-      "closed": "Closed Vote",
-      "closedDescription": "Voters register and wait for host approval before voting."
+      "public": "Open (Mode B)",
+      "publicDescription": "Anyone with the public link can vote. No voter roster or sign-in email is required.",
+      "closed": "Restricted (Mode A)",
+      "closedDescription": "Only roster members approved for the station can vote with their dispatched token."
     },
     "resultsVisibility": "Results visibility",
     "results": {
@@ -150,7 +151,8 @@
       "concealed": "Concealed until voting ends"
     },
     "allowAbstain": "Allow voters to abstain",
-    "mobileOnly": "Mobile devices only",
+    "rosterPending": "Restricted member roster management is temporarily unavailable and will be added in a later sync.",
+    "registrationRemoved": "Registration configuration has been removed.",
     "categoryName": "Position or category name",
     "addCategory": "Add position",
     "moveCategoryUp": "Move {name} up",
@@ -168,9 +170,7 @@
     "uploadFailureTitle": "Image upload failed",
     "uploadFailureDescription": "The image could not be uploaded. Try again.",
     "retryUpload": "Retry Upload",
-    "voterCount": "Estimated Voter Count",
     "largeVoterListNotice": "Lists above 2,500 voters may be slow on the free beta infrastructure.",
-    "registrationDuration": "Registration duration in hours",
     "votingStart": "Voting window start",
     "openNow": "Open now",
     "scheduleStart": "Schedule a start",
@@ -220,8 +220,8 @@
       "other": "{count} ballots cast"
     },
     "openStation": "Open polling station {name}",
-    "publicPoll": "Public Poll",
-    "closedVote": "Closed Vote",
+    "publicPoll": "Open (Mode B)",
+    "closedVote": "Restricted (Mode A)",
     "banners": "Account notices",
     "temporaryPurgeWarning": "Your temporary account and its data will be deleted in {days} days. Export any reports you need before then.",
     "inactivityWarning": "You have been inactive for five months. Sign in now to keep your Long-Term Account active.",
@@ -242,8 +242,6 @@
       "candidateName": "Enter a candidate name.",
       "minimumCategories": "Add at least one position to continue.",
       "minimumCandidates": "Add at least two candidates to every position to continue.",
-      "registration": "Enter a voter count from 2 to 50,000 and a registration duration from 1 to 24 hours.",
-      "voterCapIncrease": "Enter an estimated voter count higher than the current count and no greater than 50,000.",
       "scheduledStart": "Choose a scheduled start after registration closes and within seven days."
     },
     "draft": {
@@ -259,28 +257,26 @@
       "basics": "Station Basics",
       "positions": "Positions",
       "nominees": "Nominees",
-      "registration": "Registration",
+      "setup": "Setup",
+      "roster": "Roster",
       "voting": "Voting Window"
     },
     "detail": {
       "tabs": {
         "overview": "Overview",
         "candidates": "Candidates",
-        "voters": "Voters",
         "analytics": "Analytics",
         "settings": "Settings"
       },
       "tabNavigation": "Polling station sections",
       "primary": {
         "edit": "Edit station",
-        "extendRegistration": "Extend registration",
-        "startVoting": "Start voting",
         "viewResults": "View results",
         "backToStations": "Back to stations"
       },
       "phaseTimeline": "Station phases",
       "phase": {
-        "registration": "Registration",
+        "setup": "Setup",
         "voting": "Voting",
         "results": "Results"
       },
@@ -290,23 +286,10 @@
         "upcoming": "Upcoming"
       },
       "quickStats": "Quick statistics",
-      "registered": {
-        "one": "{count} registered voter",
-        "other": "{count} registered voters"
-      },
-      "approved": {
-        "one": "{count} approved voter",
-        "other": "{count} approved voters"
-      },
-      "pending": {
-        "one": "{count} pending registration",
-        "other": "{count} pending registrations"
-      },
       "ballots": {
         "one": "{count} ballot cast",
         "other": "{count} ballots cast"
       },
-      "voterCap": "Estimated voter count",
       "shareTitle": "Share this polling station",
       "publicLink": "Public voting link",
       "copyLink": "Copy link",
@@ -319,15 +302,8 @@
       "activityEvents": {
         "CANDIDATE_ADDED": "A candidate was added.",
         "CANDIDATE_EDITED": "A candidate was edited.",
-        "REGISTRATION_EXTENDED": "Registration was extended.",
-        "VOTER_CAP_INCREASED": "The estimated voter count was increased.",
         "VOTING_STARTED": "Voting was started.",
-        "STATION_CANCELLED": "The station was cancelled.",
-        "VOTER_APPROVED": "A voter registration was approved.",
-        "VOTER_REJECTED": "A voter registration was rejected.",
-        "VOTER_REVOKED": "A voter registration was revoked.",
-        "TOKEN_REISSUED": "A voter token was reissued.",
-        "PHONE_BLOCKED": "A phone number was blocked."
+        "STATION_CANCELLED": "The station was cancelled."
       },
       "candidateLock": "Candidates are locked for this station status.",
       "candidateReadOnly": "Candidate information is read-only.",
@@ -341,11 +317,9 @@
       "resultsImmediate": "Immediate live results",
       "resultsConcealed": "Concealed until voting ends",
       "resultsLocked": "Results visibility is locked once voting starts.",
-      "votingOptionsLocked": "These options are locked once registration opens.",
+      "votingOptionsLocked": "These options are locked once the station opens.",
       "saveSettings": "Save settings",
       "settingsSaved": "Station settings saved.",
-      "voterCapIncrease": "New estimated voter count",
-      "voterCapIncreaseHint": "The voter count can only be increased, up to 50,000.",
       "dangerZone": "Danger zone",
       "cancelStation": "Cancel station",
       "cancelTitle": "Cancel this polling station?",
@@ -353,8 +327,6 @@
       "cancelAfterVotingDescription": "Voting has opened. Type CANCEL to confirm that this polling station should be cancelled.",
       "cancelWordLabel": "Type CANCEL to confirm",
       "cancelConfirm": "Cancel station",
-      "zeroVotersTitle": "No approved voters",
-      "zeroVotersDescription": "Voting cannot start because there are no approved voters. Registration is closed and cannot be extended or reopened here.",
       "startVotingTitle": "Start voting",
       "startVotingDescription": "Review the voting window before you start voting.",
       "votingStart": "Voting starts",
@@ -362,99 +334,10 @@
       "scheduleStart": "Schedule a start",
       "scheduledStart": "Scheduled start",
       "votingDuration": "Voting duration in minutes",
-      "pendingWarning": "{count} registrations are still pending. They will not be able to vote after voting starts.",
       "confirmStartVoting": "Confirm and start voting",
-      "extendTitle": "Extend registration",
-      "extendDescription": "Choose additional hours. The total registration window cannot exceed 24 hours.",
-      "additionalHours": "Additional hours",
-      "extendAction": "Extend registration",
       "readOnlyTitle": "Read-only",
-      "votersPublicPoll": "Voter registration details are not used for Public Poll stations.",
       "resultsPlaceholder": "Results are not available for this station yet.",
       "loadError": "The station could not be loaded."
-    },
-    "approval": {
-      "title": "Voter approval queue",
-      "description": "Review registrations, manage voter access, and monitor turnout integrity.",
-      "exportCsv": "Export CSV",
-      "registrationClosedBanner": "Review registrations now. Approvals lock when voting opens.",
-      "approvalLocked": "Approvals and rejections are locked once voting opens.",
-      "voterActionsLocked": "Revoke and reissue are available through voting and lock when voting closes.",
-      "counts": "Registration counts",
-      "pendingCount": "Pending",
-      "approvedCount": "Approved",
-      "approvedOfCap": "{approved} of {cap}",
-      "estimatedVoters": "Estimated Voter Count",
-      "integrityTitle": "Voting integrity",
-      "loading": "Loading voter registrations.",
-      "integrityApproved": "Approved voters",
-      "integrityBallots": "Ballots cast",
-      "integrityAbstentions": "Abstentions",
-      "integrityAlert": "{ballots} ballots have been cast for {approved} approved voters. Review this integrity alert.",
-      "search": "Search by name or phone",
-      "filterStatus": "Filter by status",
-      "allStatuses": "All statuses",
-      "status": {
-        "pending": "Pending",
-        "approved": "Approved",
-        "rejected": "Rejected",
-        "voted": "Voted",
-        "revoked": "Revoked"
-      },
-      "selectVoter": "Select {name}",
-      "phoneUnavailable": "Phone number unavailable",
-      "registeredAt": "Registered",
-      "timeUnavailable": "Time unavailable",
-      "deviceFlagLabel": "Device flag",
-      "deviceFlagHint": "This is a hint only and does not prevent the voter from voting.",
-      "sameDevice": {
-        "one": "Same device as {count} other registration",
-        "other": "Same device as {count} other registrations"
-      },
-      "blockedLabel": "Phone number",
-      "blockedValue": "Blocked",
-      "whatsapp": "Message on WhatsApp",
-      "whatsappUnavailable": "WhatsApp is unavailable for this number",
-      "approve": "Approve {name}",
-      "reject": "Reject {name}",
-      "revoke": "Revoke {name}",
-      "reissue": "Reissue token for {name}",
-      "block": "Block number for {name}",
-      "selectedCount": {
-        "one": "{count} voter selected",
-        "other": "{count} voters selected"
-      },
-      "approveSelected": "Approve selected",
-      "rejectSelected": "Reject selected",
-      "clearSelection": "Clear selection",
-      "emptyTitle": "No registrations found",
-      "emptyDescription": "Voter registrations matching these filters will appear here.",
-      "pagination": "Voter registration pages",
-      "previous": "Previous",
-      "next": "Next",
-      "pageOf": "Page {page} of {pages} · {total} registrations",
-      "approveAll": "Approve all {count} pending",
-      "approveAllTitle": "Approve all pending registrations?",
-      "approveAllDescription": "This will approve all {count} pending registrations for this station.",
-      "approveAllConfirm": "Approve all",
-      "rejectTitle": "Reject registration",
-      "rejectDescription": "You may include an optional reason that will be shown to the voter.",
-      "rejectSelectedTitle": "Reject selected registrations",
-      "bulkRejectDescription": "The selected pending registrations will be rejected. An optional reason is available when rejecting one voter at a time.",
-      "rejectReason": "Reason (optional)",
-      "rejectConfirm": "Reject registration",
-      "revokeTitle": "Revoke voter approval?",
-      "revokeDescription": "This approved voter will no longer be able to vote.",
-      "revokeConfirm": "Revoke approval",
-      "blockTitle": "Block this phone number?",
-      "blockDescription": "This phone number will be blocked from registering for this station.",
-      "blockConfirm": "Block number",
-      "reissueTitle": "New voter token",
-      "newToken": "New voter token",
-      "tokenWarning": "This token is shown only once. Do not share it with anyone other than the voter.",
-      "copyToken": "Copy token",
-      "tokenCopied": "Copied",
-      "copyError": "Unable to copy the token."
     }
   },
   "analytics": {
@@ -606,23 +489,6 @@
       "tier_downgrade_confirmation_required": "Type DELETE to confirm this account change.",
       "verification_token_invalid": "The verification link is invalid or expired."
     },
-    "phone": {
-      "too_short": "The phone number is too short.",
-      "too_long": "The phone number is too long.",
-      "not_mobile": "Enter a valid mobile phone number.",
-      "spreadsheet_damaged": "The phone number format is not supported.",
-      "empty": "Enter a phone number.",
-      "invalid_characters": "The phone number contains invalid characters."
-    },
-    "registration": {
-      "blocked": "Registration is unavailable for this voter.",
-      "closed": "Registration is closed.",
-      "not_configured": "Registration is temporarily unavailable.",
-      "rate_limited": "Too many registration attempts. Try again later.",
-      "already_registered": "This voter is already registered.",
-      "attempts_exceeded": "The allowed number of registration attempts was reached.",
-      "full": "The registration limit has been reached."
-    },
     "request": {
       "body_invalid": "The request body is invalid.",
       "body_too_large": "The request is too large.",
@@ -636,11 +502,7 @@
       "locked": "This station can no longer be changed.",
       "not_configured": "Stations are temporarily unavailable.",
       "not_found": "The station could not be found.",
-      "registration_config_mode_invalid": "Registration settings are not valid for this station mode.",
-      "registration_not_closed": "Registration must be closed before voting starts.",
-      "registration_not_open": "Registration is not open.",
       "scheduled_start_invalid": "The scheduled start time is invalid.",
-      "voter_cap_locked": "The voter limit can no longer be changed.",
       "voting_duration_invalid": "The voting duration is invalid."
     },
     "token": {
@@ -654,7 +516,6 @@
       "already_voted": "A ballot has already been submitted.",
       "duplicate_device": "This device has already submitted a ballot.",
       "invalid_token": "The voting token is invalid.",
-      "not_approved": "This registration has not been approved.",
       "not_configured": "Voting is temporarily unavailable.",
       "not_open": "Voting is not open.",
       "partial_ballot": "Complete every category before submitting.",
@@ -668,18 +529,7 @@
       "invalid_selection": "The selected candidate is not valid.",
       "abstain_not_allowed": "Abstaining is not allowed for this vote.",
       "capacity_reached": "The voting capacity has been reached."
-    },
-    "voter": {
-      "action_locked": "This voter action is currently locked.",
-      "approval_locked": "Voter approval is currently locked.",
-      "not_found": "The voter could not be found.",
-      "not_pending": "This registration is no longer pending.",
-      "revoke_not_allowed": "This voter can no longer be revoked.",
-      "reissue_not_allowed": "A token cannot be reissued for this voter."
     }
-  },
-  "phoneField": {
-    "preview": "We will use {phone}"
   },
   "codeField": {
     "helperText": "Enter the 12-character voter token."
@@ -687,15 +537,9 @@
   "status": {
     "station": {
       "draft": "Draft",
-      "scheduled": "Scheduled",
-      "reg_open": "Registration open",
-      "registration_open": "Registration open",
-      "reg_closed": "Registration closed",
-      "registration_closed": "Registration closed",
-      "vote_open": "Voting open",
-      "vote_closed": "Voting closed",
+      "open": "Open",
+      "closed": "Closed",
       "archived": "Archived",
-      "purged": "Purged",
       "cancelled": "Cancelled",
       "unknown": "Unknown status"
     },
@@ -710,10 +554,7 @@
     }
   },
   "warnings": {
-    "station": {
-      "pending_voters": "Some voter registrations are still pending.",
-      "free_tier_voter_cap": "This voter count may require a paid plan."
-    }
+    "station": {}
   },
   "translationExamples": {
     "greeting": "Hello, {name}.",
@@ -723,72 +564,28 @@
     }
   },
   "voter": {
+    "restrictedSignInPending": "Restricted voter sign-in is temporarily unavailable and will be added in a later sync.",
+    "deviceUnavailable": "Your device identifier could not be prepared. Try again.",
+    "devicePrivacyNotice": "A hashed device identifier is used only to detect duplicate submissions in this Open (Mode B) election.",
     "station": {
       "title": "Polling Station",
       "description": "Use this station's registration or ballot page."
     },
     "stationFallback": "Polling station",
-    "registration": {
-      "title": "Voter registration",
-      "fullName": "Full name",
-      "fullNameHint": "Use the name your organization knows you by. The host will approve you using this name.",
-      "fullNameRequired": "Enter your full name.",
-      "phone": "Phone number",
-      "register": "Register",
-      "deviceUnavailable": "Your device identifier could not be prepared. Try again.",
-      "networkError": "Registration could not be completed. Check your connection and retry.",
-      "alreadyRegistered": "This number is already registered. Contact the host if you lost your token.",
-      "full": "The registration limit has been reached.",
-      "closed": "Registration is closed.",
-      "rateLimited": "Too many registration attempts. Try again later.",
-      "receivedTitle": "Registration received",
-      "receivedStatus": "Waiting for host approval",
-      "viewStatus": "View registration status"
-    },
-    "status": {
-      "title": "Registration status",
-      "missingToken": "No stored registration token was found on this device.",
-      "backToStation": "Back to polling station",
-      "check": "Check status",
-      "retry": "Retry",
-      "pending": "Pending",
-      "approved": "Approved",
-      "rejected": "Rejected",
-      "revoked": "Revoked",
-      "rejectionReason": "Host reason: {reason}",
-      "registerAgain": "Register again",
-      "contactHost": "This approval was revoked. Contact the host.",
-      "approvedHint": "You can vote when voting opens.",
-      "networkError": "Status could not be checked. Check your connection and retry."
-    },
-    "token": {
-      "label": "Voter token",
-      "value": "Personal voter token",
-      "copy": "Copy Token",
-      "copied": "Copied",
-      "share": "Save or Share",
-      "shareTitle": "My polling station voter token",
-      "copyError": "The token could not be copied.",
-      "warning": "Save this token! You will need it to access your ballot when voting opens. Do not share it with anyone. Anyone who has it can vote as you."
-    },
     "states": {
       "loadError": "The polling station could not be loaded.",
-      "registrationClosedTitle": "Registration closed",
-      "registrationClosedDescription": "Registration is closed. Voting is not open yet.",
       "notOpenTitle": "Polling station not open yet",
       "notOpenDescription": "This polling station is not open for voter activity yet.",
       "voteClosedTitle": "Voting closed",
       "voteClosedDescription": "This polling station is closed. Results follow the station's results settings.",
       "cancelledTitle": "Polling station cancelled",
       "cancelledDescription": "This polling station has been cancelled.",
-      "registrationFullTitle": "Registration full",
-      "registrationFullDescription": "The registration limit has been reached.",
       "checkAgain": "Check again",
       "backToStation": "Back to polling station"
     },
     "countdown": "{hours}h {minutes}m {seconds}s",
     "ballot": {
-      "title": "Public Poll ballot",
+      "title": "Open (Mode B) ballot",
       "abstain": "Abstain",
       "sessionExpired": "Your ballot session expired. Re-enter to continue.",
       "reenter": "Re-enter voting",
@@ -808,7 +605,6 @@
       "entryTitle": "Enter voting",
       "loading": "Loading your ballot.",
       "token": "Voter token",
-      "phoneOptional": "Phone number (optional)",
       "enter": "Enter voting",
       "retry": "Retry",
       "networkError": "Voting could not be entered. Check your connection and retry.",
@@ -834,13 +630,6 @@
       "notPublished": "Results not yet published",
       "openPollWarning": "Open poll: results are not verified",
       "final": "Final results"
-    },
-    "devicePrivacyNotice": "A hashed device identifier is used only to detect duplicates in this election.",
-    "signalsReady": "Device privacy signals are ready.",
-    "mobileRequired": {
-      "title": "Mobile device required",
-      "description": "This polling station can only be opened on a phone or other mobile device. Scan the QR code to open the same page on your phone.",
-      "qrLabel": "QR code for this polling station page"
     }
   },
   "mocks": {
@@ -881,8 +670,6 @@
       "selectPlaceholder": "Choose a mode",
       "publicPoll": "Public poll",
       "closedVote": "Closed vote",
-      "toggle": "Mobile-only voting",
-      "toggleHelp": "Restrict voting to mobile devices.",
       "checkbox": "Accept the terms",
       "checkboxError": "Acceptance is required.",
       "disabled": "Disabled field"

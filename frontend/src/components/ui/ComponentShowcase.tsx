@@ -20,7 +20,6 @@ import {
   SkeletonLoader,
   StatusBadge,
   Tabs,
-  Toggle,
 } from "./primitives";
 import { Icon } from "./Icon";
 import {
@@ -52,7 +51,6 @@ function SnackbarExample() {
 
 function ComponentShowcaseContent() {
   const [dialog, setDialog] = useState<string | null>(null);
-  const [enabled, setEnabled] = useState(true);
 
   return (
     <main className="component-sheet">
@@ -113,18 +111,6 @@ function ComponentShowcaseContent() {
               { value: "public", label: copy.fields.publicPoll },
               { value: "closed", label: copy.fields.closedVote },
             ]}
-          />
-          <Toggle
-            label={copy.fields.toggle}
-            description={copy.fields.toggleHelp}
-            checked={enabled}
-            onCheckedChange={setEnabled}
-          />
-          <Toggle
-            label={copy.fields.toggle}
-            checked={false}
-            onCheckedChange={() => undefined}
-            disabled
           />
           <Checkbox
             label={copy.fields.checkbox}

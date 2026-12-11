@@ -1,15 +1,13 @@
 "use client";
 
-import { use, useEffect, useState, type FormEvent } from "react";
+import { use, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { usePublicStation } from "@/components/voter/PublicStationContext";
 import { useDeviceId } from "@/lib/voter/use-device-id";
 import { useFingerprint } from "@/lib/voter/use-fingerprint";
-import { readVoterToken } from "@/lib/voter/voter-token";
 import { votingApi } from "@/lib/api/voting";
 import { ApiError } from "@/lib/api/client";
-import { normalizePhoneInput, normalizeTokenInput } from "@/lib/shared";
-import { PhoneField } from "@/components/ui/PhoneField";
+import { normalizeTokenInput } from "@/lib/shared";
 import { CodeField } from "@/components/ui/CodeField";
 import {
   M3Banner,
@@ -44,24 +42,19 @@ export default function PublicVotePage({
   const { publicId } = use(params);
   const deviceId = useDeviceId(publicId);
   const fingerprint = useFingerprint();
-  const [storedToken] = useState(() =>
-    typeof window === "undefined" ? null : readVoterToken(publicId),
-  );
   const [token, setToken] = useState("");
-  const [phone, setPhone] = useState("");
   const [entry, setEntry] = useState<BallotEntry | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [lockedWait, setLockedWait] = useState<string | null>(null);
 
-  async function enter(inputToken: string, inputPhone?: string): Promise<void> {
+  async function enter(inputToken: string): Promise<void> {
     setLoading(true);
     setErrorKey(null);
     setLockedWait(null);
     try {
       const result = await votingApi.enterBallot(publicId, {
         token: inputToken,
-        phone: inputPhone,
       });
       setEntry(result);
     } catch (error) {
@@ -81,19 +74,6 @@ export default function PublicVotePage({
     }
   }
 
-  useEffect(() => {
-    if (
-      station?.mode === "CLOSED_VOTE" &&
-      station.status.toUpperCase().includes("VOTE_OPEN") &&
-      storedToken
-    ) {
-      const timer = window.setTimeout(() => void enter(storedToken), 0);
-      return () => window.clearTimeout(timer);
-    }
-    // Stored-token auto-entry is intentionally limited to mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [station, storedToken]);
-
   if (!station) {
     return (
       <main className="voter-page">
@@ -105,7 +85,7 @@ export default function PublicVotePage({
   }
 
   const status = station.status.toUpperCase();
-  if (["VOTE_CLOSED", "VOTING_CLOSED", "ARCHIVED", "CANCELLED"].includes(status)) {
+  if (["CLOSED", "ARCHIVED", "CANCELLED"].includes(status)) {
     return (
       <main className="voter-page">
         <M3Card className="voter-page__card">
@@ -117,7 +97,7 @@ export default function PublicVotePage({
   }
   if (
     station.mode === "CLOSED_VOTE" &&
-    !["VOTE_OPEN", "VOTING_OPEN"].includes(status)
+    status !== "OPEN"
   ) {
     return (
       <main className="voter-page">
@@ -134,6 +114,19 @@ export default function PublicVotePage({
     );
   }
 
+  if (station.mode === "CLOSED_VOTE") {
+    return (
+      <main className="voter-page">
+        <M3Card className="voter-page__card">
+          <h1>{t("voter.vote.entryTitle")}</h1>
+          <M3Banner variant="info">
+            {t("voter.restrictedSignInPending")}
+          </M3Banner>
+        </M3Card>
+      </main>
+    );
+  }
+
   if (station.mode === "PUBLIC_POLL") {
     const publicBallot = (station.categories ?? []).map((category) => ({
       id: category.id,
@@ -144,7 +137,7 @@ export default function PublicVotePage({
         imageUrl: candidate.imageUrl ?? candidate.picture ?? null,
       })),
     }));
-    if (!["VOTE_OPEN", "VOTING_OPEN"].includes(status)) {
+    if (status !== "OPEN") {
       return (
         <main className="voter-page">
           <M3Card className="voter-page__card">
@@ -157,7 +150,7 @@ export default function PublicVotePage({
       return (
         <main className="voter-page">
           <M3Card className="voter-page__card">
-            <p>{t("voter.registration.deviceUnavailable")}</p>
+            <p>{t("voter.deviceUnavailable")}</p>
           </M3Card>
         </main>
       );
@@ -188,7 +181,6 @@ export default function PublicVotePage({
   function submitManual(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const tokenResult = normalizeTokenInput(token);
-    const phoneResult = phone ? normalizePhoneInput(phone) : null;
     if (!tokenResult.ok) {
       setErrorKey(
         tokenResult.reason === "INVALID_LENGTH"
@@ -197,14 +189,7 @@ export default function PublicVotePage({
       );
       return;
     }
-    if (phoneResult && !phoneResult.ok) {
-      setErrorKey(`errors.phone.${phoneResult.reason.toLowerCase()}`);
-      return;
-    }
-    void enter(
-      tokenResult.normalized,
-      phoneResult?.ok ? phoneResult.canonical : undefined,
-    );
+    void enter(tokenResult.normalized);
   }
 
   return (
@@ -241,11 +226,6 @@ export default function PublicVotePage({
               label={t("voter.vote.token")}
               value={token}
               onValueChange={setToken}
-            />
-            <PhoneField
-              label={t("voter.vote.phoneOptional")}
-              value={phone}
-              onChange={(event) => setPhone(event.currentTarget.value)}
             />
             <M3Button type="submit" disabled={loading}>
               {t("voter.vote.enter")}

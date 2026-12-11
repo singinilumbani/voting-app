@@ -30,13 +30,10 @@ describe("remaining screen route smoke", () => {
       "/host/stations/[id]",
       "/host/stations/[id]/overview",
       "/host/stations/[id]/candidates",
-      "/host/stations/[id]/voters",
       "/host/stations/[id]/analytics",
       "/host/stations/[id]/settings",
       "/host/stations/[id]/edit",
       "/s/[publicId]",
-      "/s/[publicId]/register",
-      "/s/[publicId]/status",
       "/s/[publicId]/vote",
       "/s/[publicId]/ballot",
       "/s/[publicId]/success",
@@ -51,7 +48,7 @@ describe("remaining screen route smoke", () => {
         route === "/" ? "src/app/page.tsx" : `src/app${route}/page.tsx`;
       if (
         route.startsWith("/host/stations/[id]/") &&
-        ["/overview", "/candidates", "/voters", "/analytics", "/settings"].some(
+        ["/overview", "/candidates", "/analytics", "/settings"].some(
           (tab) => route.endsWith(tab),
         )
       ) {

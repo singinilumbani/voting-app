@@ -8,7 +8,6 @@ import {
   useState,
   useSyncExternalStore,
   type FormEvent,
-  type ReactNode,
 } from "react";
 import { z } from "zod";
 import {
@@ -39,7 +38,6 @@ import { useT } from "@/lib/i18n";
 import { useCurrentTime } from "@/lib/host/use-current-time";
 import { STATION_LIMITS } from "@/lib/shared/station-constants";
 import { CandidateEditorDialog } from "./CandidateEditorDialog";
-import { ApprovalQueue } from "./ApprovalQueue";
 import { StationAnalytics } from "./StationAnalytics";
 import { HostShell, SessionGate } from "./HostPages";
 import { withCloudinaryCandidateTransform } from "@/lib/cloudinary-image";
@@ -64,7 +62,6 @@ function getServerAppOrigin(): string {
 const tabDefinitions = [
   { id: "overview", labelKey: "station.detail.tabs.overview" },
   { id: "candidates", labelKey: "station.detail.tabs.candidates" },
-  { id: "voters", labelKey: "station.detail.tabs.voters" },
   { id: "analytics", labelKey: "station.detail.tabs.analytics" },
   { id: "settings", labelKey: "station.detail.tabs.settings" },
 ] as const;
@@ -73,17 +70,9 @@ export type StationDetailTab = (typeof tabDefinitions)[number]["id"];
 
 const statusKey: Record<string, string> = {
   DRAFT: "status.station.draft",
-  SCHEDULED: "status.station.scheduled",
-  REG_OPEN: "status.station.reg_open",
-  REGISTRATION_OPEN: "status.station.registration_open",
-  REG_CLOSED: "status.station.reg_closed",
-  REGISTRATION_CLOSED: "status.station.registration_closed",
-  VOTE_OPEN: "status.station.vote_open",
-  VOTING_OPEN: "status.station.vote_open",
-  VOTE_CLOSED: "status.station.vote_closed",
-  VOTING_CLOSED: "status.station.vote_closed",
+  OPEN: "status.station.open",
+  CLOSED: "status.station.closed",
   ARCHIVED: "status.station.archived",
-  PURGED: "status.station.purged",
   CANCELLED: "status.station.cancelled",
   UNKNOWN: "status.station.unknown",
 };
@@ -112,20 +101,9 @@ const startVotingSchema = z.object({
     .max(STATION_LIMITS.voting.maximumDurationMinutes),
 });
 
-const extendRegistrationSchema = z.object({
-  additionalHours: z.coerce.number().int().min(1).max(24),
-});
-
 const stationSettingsSchema = z.object({
   resultsVisibility: z.enum(["IMMEDIATE", "CONCEALED"]),
   allowAbstain: z.boolean(),
-  mobileOnly: z.boolean(),
-  voterCap: z.coerce
-    .number()
-    .int()
-    .min(STATION_LIMITS.registration.minimumVoters)
-    .max(STATION_LIMITS.registration.maximumVoters)
-    .optional(),
 });
 
 function normalizedStatus(station: StationDto): string {
@@ -144,19 +122,13 @@ function stationIdOf(station: StationDto): string {
 function statusTone(
   status: string,
 ): "neutral" | "success" | "warning" | "error" {
-  if (
-    ["REG_OPEN", "REGISTRATION_OPEN", "VOTE_OPEN", "VOTING_OPEN"].includes(
-      status,
-    )
-  ) {
+  if (status === "OPEN") {
     return "success";
   }
-  if (
-    ["DRAFT", "SCHEDULED", "REG_CLOSED", "REGISTRATION_CLOSED"].includes(status)
-  ) {
+  if (status === "DRAFT") {
     return "warning";
   }
-  if (["CANCELLED", "PURGED"].includes(status)) return "error";
+  if (status === "CANCELLED") return "error";
   return "neutral";
 }
 
@@ -181,16 +153,12 @@ function entryTimestamp(entry: Record<string, unknown>): string | null {
 function RouteTabs({
   stationId,
   activeTab,
-  stationMode,
 }: Readonly<{
   stationId: string;
   activeTab: StationDetailTab;
-  stationMode: StationDto["mode"];
 }>) {
   const t = useT();
-  const visibleTabs = tabDefinitions.filter(
-    (tab) => tab.id !== "voters" || stationMode === "CLOSED_VOTE",
-  );
+  const visibleTabs = tabDefinitions;
   return (
     <Tabs
       className="station-detail__tabs"
@@ -246,22 +214,12 @@ function ShareLinkCard({ publicId }: Readonly<{ publicId: string }>) {
 function PhaseTimeline({ station }: Readonly<{ station: StationDto }>) {
   const t = useT();
   const status = normalizedStatus(station);
-  const activePhase = [
-    "VOTE_CLOSED",
-    "VOTING_CLOSED",
-    "ARCHIVED",
-    "PURGED",
-  ].includes(status)
+  const activePhase = ["CLOSED", "ARCHIVED"].includes(status)
     ? "results"
-    : [
-          "REG_CLOSED",
-          "REGISTRATION_CLOSED",
-          "VOTE_OPEN",
-          "VOTING_OPEN",
-        ].includes(status)
+    : status === "OPEN"
       ? "voting"
-      : "registration";
-  const phases = ["registration", "voting", "results"] as const;
+      : "setup";
+  const phases = ["setup", "voting", "results"] as const;
   const activeIndex = phases.indexOf(activePhase);
 
   return (
@@ -293,40 +251,14 @@ function PhaseTimeline({ station }: Readonly<{ station: StationDto }>) {
 
 function QuickStats({ station }: Readonly<{ station: StationDto }>) {
   const t = useT();
-  const stats =
-    station.mode === "CLOSED_VOTE"
-      ? [
-          {
-            label: t("station.detail.registered", {
-              count: station.registeredCount ?? 0,
-            }),
-            value: station.registeredCount ?? 0,
-          },
-          {
-            label: t("station.detail.approved", {
-              count: station.approvedVoters ?? 0,
-            }),
-            value: station.approvedVoters ?? 0,
-          },
-          {
-            label: t("station.detail.ballots", {
-              count: station.ballotsCast ?? 0,
-            }),
-            value: station.ballotsCast ?? 0,
-          },
-          {
-            label: t("station.detail.voterCap"),
-            value: station.voterCap ?? 0,
-          },
-        ]
-      : [
-          {
-            label: t("station.detail.ballots", {
-              count: station.ballotsCast ?? 0,
-            }),
-            value: station.ballotsCast ?? 0,
-          },
-        ];
+  const stats = [
+    {
+      label: t("station.detail.ballots", {
+        count: station.ballotsCast ?? 0,
+      }),
+      value: station.ballotsCast ?? 0,
+    },
+  ];
 
   return (
     <M3Card className="station-detail__stats">
@@ -411,10 +343,7 @@ function CandidatesTab({
   const t = useT();
   const stationId = stationIdOf(station);
   const status = normalizedStatus(station);
-  const canEdit =
-    status === "DRAFT" ||
-    status === "REG_OPEN" ||
-    status === "REGISTRATION_OPEN";
+  const canEdit = status === "DRAFT";
   const canRemove = status === "DRAFT";
   const [dialogCategoryId, setDialogCategoryId] = useState<string | null>(null);
   const [candidate, setCandidate] = useState<CandidateDto | undefined>();
@@ -623,56 +552,34 @@ function CandidatesTab({
 type StationSettingsValue = Readonly<{
   resultsVisibility: "IMMEDIATE" | "CONCEALED";
   allowAbstain: boolean;
-  mobileOnly: boolean;
-  voterCap: string;
 }>;
 
 function SettingsTab({
   station,
   error,
   busy,
-  maxAdditionalHours,
   onSave,
-  onExtend,
   onCancel,
 }: Readonly<{
   station: StationDto;
   error: string | null;
   busy: boolean;
-  maxAdditionalHours: number;
   onSave: (value: StationSettingsValue) => void;
-  onExtend: () => void;
   onCancel: () => void;
 }>) {
   const t = useT();
   const status = normalizedStatus(station);
-  const registrationOpened = status !== "DRAFT";
-  const votingStarted = [
-    "VOTE_OPEN",
-    "VOTING_OPEN",
-    "VOTE_CLOSED",
-    "VOTING_CLOSED",
-    "ARCHIVED",
-    "PURGED",
-  ].includes(status);
+  const stationOpened = status !== "DRAFT";
+  const votingStarted = ["OPEN", "CLOSED", "ARCHIVED"].includes(status);
   const [resultsVisibility, setResultsVisibility] = useState<
     "IMMEDIATE" | "CONCEALED"
   >(station.resultsVisibility ?? "CONCEALED");
   const [allowAbstain, setAllowAbstain] = useState(
     station.allowAbstain ?? false,
   );
-  const [mobileOnly, setMobileOnly] = useState(station.mobileOnly ?? false);
-  const [voterCap, setVoterCap] = useState(
-    String(station.voterCap ?? STATION_LIMITS.registration.defaultVoters),
-  );
   const canCancel = ![
-    "VOTE_CLOSED",
-    "VOTING_CLOSED",
-    "ARCHIVED",
-    "PURGED",
-    "CANCELLED",
+    "CLOSED", "ARCHIVED", "CANCELLED",
   ].includes(status);
-  const canExtend = status === "REG_OPEN" || status === "REGISTRATION_OPEN";
 
   return (
     <div className="station-detail__settings">
@@ -686,8 +593,6 @@ function SettingsTab({
             onSave({
               resultsVisibility,
               allowAbstain,
-              mobileOnly,
-              voterCap,
             });
           }}
         >
@@ -719,55 +624,19 @@ function SettingsTab({
           <Toggle
             label={t("station.allowAbstain")}
             checked={allowAbstain}
-            disabled={registrationOpened}
+            disabled={stationOpened}
             description={
-              registrationOpened
+              stationOpened
                 ? t("station.detail.votingOptionsLocked")
                 : undefined
             }
             onCheckedChange={setAllowAbstain}
           />
-          <Toggle
-            label={t("station.mobileOnly")}
-            checked={mobileOnly}
-            disabled={registrationOpened}
-            description={
-              registrationOpened
-                ? t("station.detail.votingOptionsLocked")
-                : undefined
-            }
-            onCheckedChange={setMobileOnly}
-          />
-          {station.mode === "CLOSED_VOTE" && (
-            <NumberField
-              label={t("station.detail.voterCapIncrease")}
-              value={voterCap}
-              min={(station.voterCap ?? 0) + 1}
-              max={STATION_LIMITS.registration.maximumVoters}
-              helperText={t("station.detail.voterCapIncreaseHint")}
-              disabled={votingStarted}
-              onChange={(event) => setVoterCap(event.currentTarget.value)}
-            />
-          )}
           <M3Button type="submit" loading={busy}>
             {t("station.detail.saveSettings")}
           </M3Button>
         </form>
       </M3Card>
-      {canExtend && (
-        <M3Card className="station-detail__extend">
-          <h2>{t("station.detail.extendTitle")}</h2>
-          <p>{t("station.detail.extendDescription")}</p>
-          <M3Button
-            type="button"
-            variant="outlined"
-            disabled={maxAdditionalHours < 1}
-            onClick={onExtend}
-          >
-            {t("station.detail.extendAction")}
-          </M3Button>
-        </M3Card>
-      )}
       {canCancel && (
         <M3Card className="station-detail__danger">
           <h2>{t("station.detail.dangerZone")}</h2>
@@ -778,10 +647,6 @@ function SettingsTab({
       )}
     </div>
   );
-}
-
-function PlaceholderTab({ children }: Readonly<{ children: ReactNode }>) {
-  return <M3Card className="station-detail__placeholder">{children}</M3Card>;
 }
 
 export function StationDetail({
@@ -803,10 +668,7 @@ export function StationDetail({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [extendOpen, setExtendOpen] = useState(false);
-  const [additionalHours, setAdditionalHours] = useState("1");
   const [startOpen, setStartOpen] = useState(false);
-  const [zeroVotersOpen, setZeroVotersOpen] = useState(false);
   const [startMode, setStartMode] = useState<"NOW" | "SCHEDULED">("NOW");
   const [startsAt, setStartsAt] = useState("");
   const [durationMinutes, setDurationMinutes] = useState("720");
@@ -836,13 +698,6 @@ export function StationDetail({
 
   function openStartDialog() {
     if (!station) return;
-    if (
-      normalizedStatus(station) === "REG_CLOSED" &&
-      station.approvedVoters === 0
-    ) {
-      setZeroVotersOpen(true);
-      return;
-    }
     setStartMode(station.scheduled ? "SCHEDULED" : "NOW");
     setStartsAt(
       station.voteStartsAt
@@ -935,66 +790,11 @@ export function StationDetail({
     }
   }
 
-  const currentRegistrationHours = (() => {
-    if (!station) return 0;
-    const started = station.regStartsAt
-      ? Date.parse(station.regStartsAt)
-      : Number.NaN;
-    const ends = station.regEndsAt ? Date.parse(station.regEndsAt) : Number.NaN;
-    if (Number.isFinite(started) && Number.isFinite(ends) && ends >= started) {
-      return (ends - started) / 3_600_000;
-    }
-    return station.registrationDurationHours ?? 12;
-  })();
-  const maxAdditionalHours = Math.max(
-    0,
-    Math.floor(24 - currentRegistrationHours + Number.EPSILON),
-  );
-
-  async function extendRegistration(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const parsed = extendRegistrationSchema.safeParse({
-      additionalHours,
-    });
-    if (!parsed.success || parsed.data.additionalHours > maxAdditionalHours) {
-      setError("station.validation.registration");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await stationsApi.extendRegistration(stationId, {
-        additionalHours: parsed.data.additionalHours,
-      });
-      replaceStation(response.station);
-      setExtendOpen(false);
-      setNotice("station.detail.settingsSaved");
-    } catch (failure) {
-      fail(failure);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function saveSettings(value: StationSettingsValue) {
     if (!station) return;
-    const parsed = stationSettingsSchema.safeParse({
-      ...value,
-      voterCap: station.mode === "CLOSED_VOTE" ? value.voterCap : undefined,
-    });
+    const parsed = stationSettingsSchema.safeParse(value);
     if (!parsed.success) {
-      setError("station.validation.registration");
-      return;
-    }
-    const currentCap = station.voterCap ?? 0;
-    let returnedWarning: string | undefined;
-    if (
-      station.mode === "CLOSED_VOTE" &&
-      parsed.data.voterCap !== undefined &&
-      parsed.data.voterCap !== currentCap &&
-      parsed.data.voterCap <= currentCap
-    ) {
-      setError("station.validation.voterCapIncrease");
+      setError("station.validation.failed");
       return;
     }
     setBusy(true);
@@ -1002,31 +802,12 @@ export function StationDetail({
     setNotice(null);
     try {
       let updated = station;
-      if (
-        station.mode === "CLOSED_VOTE" &&
-        parsed.data.voterCap !== undefined &&
-        parsed.data.voterCap > currentCap
-      ) {
-        const response = await stationsApi.updateVoterCap(stationId, {
-          voterCap: parsed.data.voterCap,
-        });
-        updated = response.station;
-        returnedWarning = response.warningKey;
-      }
       const status = normalizedStatus(station);
       const hasOpenedRegistration = status !== "DRAFT";
-      const hasStartedVoting = [
-        "VOTE_OPEN",
-        "VOTING_OPEN",
-        "VOTE_CLOSED",
-        "VOTING_CLOSED",
-        "ARCHIVED",
-        "PURGED",
-      ].includes(status);
+      const hasStartedVoting = ["OPEN", "CLOSED", "ARCHIVED"].includes(status);
       const changes: {
         resultsVisibility?: "IMMEDIATE" | "CONCEALED";
         allowAbstain?: boolean;
-        mobileOnly?: boolean;
       } = {};
       if (
         !hasStartedVoting &&
@@ -1040,18 +821,12 @@ export function StationDetail({
       ) {
         changes.allowAbstain = parsed.data.allowAbstain;
       }
-      if (
-        !hasOpenedRegistration &&
-        parsed.data.mobileOnly !== station.mobileOnly
-      ) {
-        changes.mobileOnly = parsed.data.mobileOnly;
-      }
       if (Object.keys(changes).length > 0) {
         const response = await stationsApi.update(stationId, changes);
         updated = response.station;
       }
       replaceStation(updated);
-      setNotice(returnedWarning ?? "station.detail.settingsSaved");
+      setNotice("station.detail.settingsSaved");
     } catch (failure) {
       fail(failure);
     } finally {
@@ -1065,10 +840,7 @@ export function StationDetail({
     try {
       const response = await stationsApi.cancel(
         stationId,
-        station &&
-          ["VOTE_OPEN", "VOTING_OPEN"].includes(normalizedStatus(station))
-          ? "CANCEL"
-          : undefined,
+        station && normalizedStatus(station) === "OPEN" ? "CANCEL" : undefined,
       );
       replaceStation(response.station);
       setCancelOpen(false);
@@ -1080,30 +852,16 @@ export function StationDetail({
     }
   }
 
-  function openExtendDialog() {
-    setAdditionalHours("1");
-    setError(null);
-    setExtendOpen(true);
-  }
-
   function primaryAction() {
     if (!station) return;
     const status = normalizedStatus(station);
     if (status === "DRAFT") {
       router.push(`/host/stations/${encodeURIComponent(stationId)}/edit`);
-    } else if (status === "REG_OPEN" || status === "REGISTRATION_OPEN") {
-      openExtendDialog();
-    } else if (status === "REG_CLOSED" || status === "REGISTRATION_CLOSED") {
+    } else if (status === "CLOSED") {
+      router.push(`/host/stations/${encodeURIComponent(stationId)}/analytics`);
+    } else if (status === "OPEN") {
       openStartDialog();
-    } else if (
-      [
-        "VOTE_OPEN",
-        "VOTING_OPEN",
-        "VOTE_CLOSED",
-        "VOTING_CLOSED",
-        "ARCHIVED",
-      ].includes(status)
-    ) {
+    } else if (status === "ARCHIVED") {
       router.push(`/host/stations/${encodeURIComponent(stationId)}/analytics`);
     } else {
       router.push("/host");
@@ -1130,26 +888,9 @@ export function StationDetail({
   const primaryLabel =
     status === "DRAFT"
       ? "station.detail.primary.edit"
-      : status === "REG_OPEN" || status === "REGISTRATION_OPEN"
-        ? "station.detail.primary.extendRegistration"
-        : status === "REG_CLOSED" || status === "REGISTRATION_CLOSED"
-          ? "station.detail.primary.startVoting"
-          : [
-                "VOTE_OPEN",
-                "VOTING_OPEN",
-                "VOTE_CLOSED",
-                "VOTING_CLOSED",
-                "ARCHIVED",
-              ].includes(status)
-            ? "station.detail.primary.viewResults"
-            : "station.detail.primary.backToStations";
-  const canCancel = ![
-    "VOTE_CLOSED",
-    "VOTING_CLOSED",
-    "ARCHIVED",
-    "PURGED",
-    "CANCELLED",
-  ].includes(status);
+      : ["OPEN", "CLOSED", "ARCHIVED"].includes(status)
+        ? "station.detail.primary.viewResults"
+        : "station.detail.primary.backToStations";
   const scheduledMin = station.regEndsAt
     ? dateTimeInput(new Date(station.regEndsAt))
     : dateTimeInput(new Date(now ?? 0));
@@ -1172,10 +913,6 @@ export function StationDetail({
             <M3Button
               type="button"
               onClick={primaryAction}
-              disabled={
-                (status === "REG_OPEN" || status === "REGISTRATION_OPEN") &&
-                maxAdditionalHours < 1
-              }
             >
               {t(primaryLabel)}
             </M3Button>
@@ -1187,7 +924,6 @@ export function StationDetail({
       <RouteTabs
         stationId={stationId}
         activeTab={activeTab}
-        stationMode={station.mode}
       />
       {activeTab === "overview" && <OverviewTab station={station} />}
       {activeTab === "candidates" && (
@@ -1196,18 +932,6 @@ export function StationDetail({
           onChange={(updated) => replaceStation(updated)}
         />
       )}
-      {activeTab === "voters" &&
-        (station.mode === "CLOSED_VOTE" ? (
-          <ApprovalQueue
-            stationId={stationId}
-            stationStatus={status}
-            voterCap={station.voterCap}
-          />
-        ) : (
-          <PlaceholderTab>
-            {t("station.detail.votersPublicPoll")}
-          </PlaceholderTab>
-        ))}
       {activeTab === "analytics" && (
         <StationAnalytics
           stationId={stationId}
@@ -1221,11 +945,9 @@ export function StationDetail({
           station={station}
           error={error}
           busy={busy}
-          maxAdditionalHours={maxAdditionalHours}
           onSave={(value) => void saveSettings(value)}
-          onExtend={openExtendDialog}
           onCancel={() => {
-            if (["VOTE_OPEN", "VOTING_OPEN"].includes(status)) {
+            if (status === "OPEN") {
               setTypedCancelOpen(true);
             } else {
               setCancelOpen(true);
@@ -1276,14 +998,6 @@ export function StationDetail({
         }
       >
         <p>{t("station.detail.startVotingDescription")}</p>
-        {pendingStart && (
-          <M3Banner variant="warning">
-            {t(pendingStart.warningKey)}{" "}
-            {t("station.detail.pendingWarning", {
-              count: pendingStart.count,
-            })}
-          </M3Banner>
-        )}
         {error && <p role="alert">{t(error)}</p>}
         <form
           id="station-start-voting-form"
@@ -1330,66 +1044,6 @@ export function StationDetail({
             max={STATION_LIMITS.voting.maximumDurationMinutes}
             disabled={pendingStart !== null}
             onChange={(event) => setDurationMinutes(event.currentTarget.value)}
-          />
-        </form>
-      </M3ModalDialog>
-      <M3ModalDialog
-        open={zeroVotersOpen}
-        onClose={() => setZeroVotersOpen(false)}
-        title={t("station.detail.zeroVotersTitle")}
-        actions={
-          <>
-            <M3Button variant="text" onClick={() => setZeroVotersOpen(false)}>
-              {t("common.close")}
-            </M3Button>
-            {canCancel && (
-              <M3Button
-                variant="destructive"
-                onClick={() => {
-                  setZeroVotersOpen(false);
-                  setCancelOpen(true);
-                }}
-              >
-                {t("station.detail.cancelStation")}
-              </M3Button>
-            )}
-          </>
-        }
-      >
-        <p>{t("station.detail.zeroVotersDescription")}</p>
-      </M3ModalDialog>
-      <M3ModalDialog
-        open={extendOpen}
-        onClose={() => setExtendOpen(false)}
-        title={t("station.detail.extendTitle")}
-        actions={
-          <>
-            <M3Button variant="text" onClick={() => setExtendOpen(false)}>
-              {t("common.cancel")}
-            </M3Button>
-            <M3Button
-              type="submit"
-              form="station-extend-registration-form"
-              loading={busy}
-            >
-              {t("station.detail.extendAction")}
-            </M3Button>
-          </>
-        }
-      >
-        <p>{t("station.detail.extendDescription")}</p>
-        {error && <p role="alert">{t(error)}</p>}
-        <form
-          id="station-extend-registration-form"
-          onSubmit={(event) => void extendRegistration(event)}
-        >
-          <NumberField
-            label={t("station.detail.additionalHours")}
-            value={additionalHours}
-            min={1}
-            max={maxAdditionalHours}
-            required
-            onChange={(event) => setAdditionalHours(event.currentTarget.value)}
           />
         </form>
       </M3ModalDialog>

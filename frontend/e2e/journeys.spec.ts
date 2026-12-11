@@ -27,7 +27,6 @@ test.describe("real-backend journeys", () => {
     await createAndLaunchStation(page, {
       name: stationName,
       mode: "CLOSED_VOTE",
-      mobileOnly: true,
     });
     const station = await findStationByName(context, stationName);
     expect(station.id).not.toBe("");
@@ -93,7 +92,6 @@ test.describe("real-backend journeys", () => {
     const launched = await createAndLaunchStation(page, {
       name: stationName,
       mode: "PUBLIC_POLL",
-      mobileOnly: false,
     });
     await page.goto(`/s/${launched.publicId}/ballot`);
     await page.getByRole("button", { name: /Candidate One/ }).click();
@@ -123,7 +121,6 @@ test.describe("real-backend journeys", () => {
     const on = await createAndLaunchStation(page, {
       name: onName,
       mode: "PUBLIC_POLL",
-      mobileOnly: true,
     });
     await page.goto(`/s/${on.publicId}/ballot`);
     await expect(
@@ -135,7 +132,6 @@ test.describe("real-backend journeys", () => {
     const off = await createAndLaunchStation(page, {
       name: offName,
       mode: "PUBLIC_POLL",
-      mobileOnly: false,
     });
     await page.goto(`/s/${off.publicId}/ballot`);
   });
@@ -150,7 +146,6 @@ test.describe("real-backend journeys", () => {
     const launched = await createAndLaunchStation(page, {
       name: stationName,
       mode: "CLOSED_VOTE",
-      mobileOnly: true,
     });
     const station = await findStationByName(context, stationName);
 

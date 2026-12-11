@@ -9,16 +9,10 @@ import {
   hashIp,
   hashToken,
   hmacHex,
-  normalizePhoneInput,
   normalizeTokenInput,
   parsePasswordHash,
   sha256Hex,
 } from "./shared";
-
-type PhoneVector = Readonly<{
-  input: string;
-  expected: ReturnType<typeof normalizePhoneInput>;
-}>;
 
 type TokenVector = Readonly<{
   input: string;
@@ -74,24 +68,14 @@ async function readVector<T>(name: string): Promise<T> {
 }
 
 describe("shared utility contract vectors", () => {
-  let phoneVectors: readonly PhoneVector[];
   let tokenVectors: readonly TokenVector[];
   let hashVectors: HashVectors;
 
   beforeAll(async () => {
-    [phoneVectors, tokenVectors, hashVectors] = await Promise.all([
-      readVector<readonly PhoneVector[]>("phone-normalizer.json"),
+    [tokenVectors, hashVectors] = await Promise.all([
       readVector<readonly TokenVector[]>("token-normalizer.json"),
       readVector<HashVectors>("hash-formats.json"),
     ]);
-  });
-
-  it("passes every phone normalization vector", async () => {
-    for (const vector of phoneVectors) {
-      expect(normalizePhoneInput(vector.input), vector.input).toEqual(
-        vector.expected,
-      );
-    }
   });
 
   it("passes every token normalization vector", async () => {

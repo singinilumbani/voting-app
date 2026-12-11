@@ -2,48 +2,40 @@ import { describe, expect, it } from "vitest";
 import { getVoterEntryRoute } from "./voter-entry";
 
 describe("getVoterEntryRoute", () => {
-  it("routes Closed Vote registration and voting states", () => {
+  it("routes an Open station directly to the ballot", () => {
     expect(
       getVoterEntryRoute({
-        publicId: "station",
-        mode: "CLOSED_VOTE",
-        status: "REG_OPEN",
-      }),
-    ).toBe("/register");
-    expect(
-      getVoterEntryRoute({
-        publicId: "station",
-        mode: "CLOSED_VOTE",
-        status: "VOTE_OPEN",
+        publicId: "open-id",
+        mode: "PUBLIC_POLL",
+        status: "OPEN",
       }),
     ).toBe("/ballot");
   });
 
-  it("does not route closed phases or Public Poll registration", () => {
+  it("routes a Restricted open station to the temporary sign-in route", () => {
     expect(
       getVoterEntryRoute({
-        publicId: "station",
+        publicId: "restricted-id",
         mode: "CLOSED_VOTE",
-        status: "REG_CLOSED",
+        status: "OPEN",
       }),
-    ).toBeNull();
-    expect(
-      getVoterEntryRoute({
-        publicId: "station",
-        mode: "PUBLIC_POLL",
-        status: "REG_OPEN",
-      }),
-    ).toBeNull();
+    ).toBe("/vote");
   });
 
-  it("routes Public Poll to the ballot only while voting is open", () => {
+  it("does not route Draft or Closed stations into voter activity", () => {
     expect(
       getVoterEntryRoute({
-        publicId: "station",
-        mode: "PUBLIC_POLL",
-        status: "VOTE_OPEN",
+        publicId: "draft-id",
+        mode: "CLOSED_VOTE",
+        status: "DRAFT",
       }),
-    ).toBe("/ballot");
+    ).toBeNull();
+    expect(
+      getVoterEntryRoute({
+        publicId: "closed-id",
+        mode: "PUBLIC_POLL",
+        status: "CLOSED",
+      }),
+    ).toBeNull();
   });
 });
-

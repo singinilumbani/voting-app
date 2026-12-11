@@ -1,49 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CodeField } from "./CodeField";
-import { PhoneField } from "./PhoneField";
-
-describe("PhoneField", () => {
-  it("normalizes on blur, previews the international number, and uses a tel keyboard", () => {
-    const onNormalizedChange = vi.fn();
-    render(
-      <PhoneField
-        label="Phone"
-        defaultValue="099-123-4567"
-        onNormalizedChange={onNormalizedChange}
-      />,
-    );
-
-    const field = screen.getByRole("textbox", { name: "Phone" });
-    expect(field).toHaveAttribute("inputmode", "tel");
-    fireEvent.blur(field);
-
-    expect(field).toHaveValue("0991 234 567");
-    expect(
-      screen.getByText("We will use +265 99 123 4567"),
-    ).toBeInTheDocument();
-    expect(onNormalizedChange).toHaveBeenCalledWith(
-      expect.objectContaining({ canonical: "265991234567", ok: true }),
-    );
-  });
-
-  it.each([
-    ["099123456", "The phone number is too short."],
-    ["099123456789", "The phone number is too long."],
-    ["0212345678", "Enter a valid mobile phone number."],
-    ["9.91E+11", "The phone number format is not supported."],
-    ["", "Enter a phone number."],
-    ["letters only", "The phone number contains invalid characters."],
-  ])("shows the translated reason for %j", (value, message) => {
-    render(<PhoneField label="Phone" defaultValue={value} />);
-    const field = screen.getByRole("textbox", { name: "Phone" });
-
-    fireEvent.blur(field);
-
-    expect(screen.getByRole("alert")).toHaveTextContent(message);
-    expect(field).toHaveAttribute("aria-invalid", "true");
-  });
-});
 
 describe("CodeField", () => {
   it("formats pasted token text and reports its normalized value", () => {

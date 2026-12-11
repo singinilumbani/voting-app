@@ -35,7 +35,7 @@ export default function PublicResultsPage({
 
   const concealedWaiting =
     station?.resultsVisibility === "CONCEALED" &&
-    !["VOTE_CLOSED", "VOTING_CLOSED", "ARCHIVED"].includes(
+    !["CLOSED", "ARCHIVED"].includes(
       station.status.toUpperCase(),
     );
 
@@ -64,7 +64,7 @@ export default function PublicResultsPage({
   const isFinal = useMemo(
     () =>
       station
-        ? ["VOTE_CLOSED", "VOTING_CLOSED", "ARCHIVED"].includes(
+        ? ["CLOSED", "ARCHIVED"].includes(
             station.status.toUpperCase(),
           )
         : false,

@@ -46,7 +46,7 @@ describe("host profile tier changes", () => {
     );
     expect(
       screen.getByText(
-        "Notice: Temporary Accounts and all associated polling data, candidate media, voter records, and election analytics will be permanently deleted 7 days after your election concludes. Please ensure you export all required reports prior to expiration.",
+        "Notice: Temporary Accounts and all associated polling data, candidate media, voter records, and election analytics will be permanently deleted 3–5 days after your election concludes. Please ensure you export all required reports prior to expiration.",
       ),
     ).toBeInTheDocument();
     fireEvent.click(
@@ -82,7 +82,7 @@ describe("host profile tier changes", () => {
     );
     expect(
       screen.getByText(
-        "Notice: Your account profile will remain active indefinitely, provided you log in at least once every 6 months. Historical election results require an active Premium Package subscription to be archived permanently. Free accounts must log in periodically to prevent inactivity purging.",
+        "Notice: Your account profile will remain active indefinitely, provided you log in at least once every 6 months. Historical election results require an active Premium Package subscription to be archived permanently. Free accounts must log in periodically to prevent inactivity purging. Past results and candidate media for free Long-Term Accounts are purged 3–5 days after the election unless the host has Premium.",
       ),
     ).toBeInTheDocument();
     fireEvent.click(

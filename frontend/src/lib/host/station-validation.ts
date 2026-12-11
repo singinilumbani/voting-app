@@ -8,20 +8,6 @@ export const stationBasicsSchema = z.object({
   mode: z.enum(["PUBLIC_POLL", "CLOSED_VOTE"]),
   resultsVisibility: z.enum(["IMMEDIATE", "CONCEALED"]),
   allowAbstain: z.boolean(),
-  mobileOnly: z.boolean(),
-});
-
-export const registrationFormSchema = z.object({
-  voterCap: z.coerce
-    .number()
-    .int()
-    .min(STATION_LIMITS.registration.minimumVoters)
-    .max(STATION_LIMITS.registration.maximumVoters),
-  durationHours: z.coerce
-    .number()
-    .int()
-    .min(STATION_LIMITS.registration.minimumDurationHours)
-    .max(STATION_LIMITS.registration.maximumDurationHours),
 });
 
 const votingFormSchema = z.object({
@@ -53,13 +39,7 @@ export function parseVotingConfiguration(
   }
 
   const startsAt = new Date(parsed.startsAt);
-  const registrationClose =
-    draft.basics.mode === "CLOSED_VOTE"
-      ? new Date(
-          now.getTime() +
-            Number(draft.registration.durationHours) * 60 * 60 * 1000,
-        )
-      : now;
+  const registrationClose = now;
   const latestAllowed = new Date(
     registrationClose.getTime() +
       STATION_LIMITS.voting.maximumScheduledDays * 86_400_000,

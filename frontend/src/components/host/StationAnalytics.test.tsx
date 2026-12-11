@@ -22,7 +22,7 @@ const sampleSnapshot: AnalyticsSnapshot = {
   stationId: "station-analytics",
   stationName: "Community election",
   stationMode: "CLOSED_VOTE",
-  status: "VOTE_OPEN",
+  status: "OPEN",
   state: "LIVE",
   ballotsCast: 421,
   approvedVoters: 500,
@@ -64,7 +64,7 @@ const auditEvents = [{ checkedInAt: "2026-11-20T14:00:00.000Z" }];
 
 function renderAnalytics(
   snapshot: AnalyticsSnapshot = sampleSnapshot,
-  stationStatus = "VOTE_OPEN",
+  stationStatus = "OPEN",
 ) {
   vi.spyOn(analyticsApi, "snapshot").mockResolvedValue(snapshot);
   vi.spyOn(analyticsApi, "audit").mockResolvedValue({
@@ -92,9 +92,9 @@ afterEach(() => {
 
 describe("station analytics", () => {
   it.each([
-    ["WAITING", "REG_OPEN", "Waiting for voting to open"],
-    ["LIVE", "VOTE_OPEN", "Candidate A"],
-    ["FINAL", "VOTE_CLOSED", "Final results"],
+    ["WAITING", "DRAFT", "Waiting for voting to open"],
+    ["LIVE", "OPEN", "Candidate A"],
+    ["FINAL", "CLOSED", "Final results"],
   ] as const)(
     "renders the %s state",
     async (state, stationStatus, expectedText) => {
@@ -214,7 +214,7 @@ describe("station analytics", () => {
         <StationAnalytics
           stationId="offline-station"
           stationMode="CLOSED_VOTE"
-          stationStatus="VOTE_OPEN"
+          stationStatus="OPEN"
         />
       </QueryClientProvider>,
     );
@@ -237,7 +237,7 @@ describe("station analytics", () => {
         <StationAnalytics
           stationId="station-analytics"
           stationMode="CLOSED_VOTE"
-          stationStatus="VOTE_OPEN"
+          stationStatus="OPEN"
         />
       </QueryClientProvider>,
     );

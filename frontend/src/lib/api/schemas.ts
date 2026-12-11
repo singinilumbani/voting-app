@@ -49,15 +49,10 @@ export const stationSchema = z
     regEndsAt: z.string().nullable().optional(),
     voteStartsAt: z.string().nullable().optional(),
     voteEndsAt: z.string().nullable().optional(),
-    mobileOnly: z.boolean().optional(),
     allowAbstain: z.boolean().optional(),
     resultsVisibility: z.enum(["IMMEDIATE", "CONCEALED"]).optional(),
     scheduled: z.boolean().optional(),
     ballotsCast: z.number().int().nonnegative().optional(),
-    registeredCount: z.number().int().nonnegative().optional(),
-    approvedVoters: z.number().int().nonnegative().nullable().optional(),
-    voterCap: z.number().int().nonnegative().optional(),
-    registrationDurationHours: z.number().int().positive().optional(),
     votingDurationMinutes: z.number().int().positive().optional(),
     categories: z.array(categorySchema).optional(),
   })
@@ -82,55 +77,11 @@ export const publicStationResponseSchema = z.object({
       regEndsAt: z.string().nullable(),
       voteStartsAt: z.string().nullable(),
       voteEndsAt: z.string().nullable(),
-      mobileOnly: z.boolean(),
       allowAbstain: z.boolean(),
       resultsVisibility: z.enum(["IMMEDIATE", "CONCEALED"]),
       categories: z.array(categorySchema).optional(),
     })
     .passthrough(),
-});
-
-const whatsappUrlSchema = z
-  .string()
-  .url()
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" && url.hostname === "wa.me";
-    } catch {
-      return false;
-    }
-  });
-
-export const voterSchema = z.object({
-  id: z.string().optional(),
-  voterId: z.string().optional(),
-  fullName: z.string(),
-  phone: z.string().optional(),
-  whatsappUrl: whatsappUrlSchema.nullable().optional(),
-  status: z.enum(["PENDING", "APPROVED", "REJECTED", "VOTED", "REVOKED"]),
-  rejectionReason: z.string().nullable().optional(),
-  flagReason: z.string().nullable().optional(),
-  blocked: z.boolean().optional(),
-  registeredAt: z.string().optional(),
-  approvedAt: z.string().nullable().optional(),
-  hasVoted: z.boolean().optional(),
-  deviceFlag: z.string().nullable().optional(),
-});
-
-export const votersResponseSchema = z.object({
-  voters: z.array(voterSchema),
-  counts: z.object({
-    pending: z.number().int().nonnegative(),
-    approved: z.number().int().nonnegative(),
-    rejected: z.number().int().nonnegative(),
-    revoked: z.number().int().nonnegative(),
-    voted: z.number().int().nonnegative(),
-    cap: z.number().int().nonnegative(),
-  }),
-  total: z.number().int().nonnegative(),
-  page: z.number().int().positive(),
-  pageSize: z.number().int().positive().max(100),
 });
 
 export const analyticsSnapshotSchema = z
@@ -181,16 +132,6 @@ export const analyticsExportSchema = z.string().refine((value) => {
   return header === "category,candidate,votes,percentage,is_leader,is_tie";
 });
 
-export const registrationResponseSchema = z.object({
-  token: z.string(),
-  status: z.string(),
-});
-
-export const voterStatusSchema = z.object({
-  status: z.enum(["PENDING", "APPROVED", "REJECTED", "REVOKED"]),
-  rejectionReason: z.string().optional(),
-});
-
 export const ballotEntrySchema = z.object({
   alreadyVoted: z.boolean(),
   ballotSession: z.string(),
@@ -237,10 +178,6 @@ export const uploadSignatureSchema = z.object({
   signature: z.string().min(1),
   folder: z.string().min(1),
 });
-export const registrationConfigResponseSchema = z.object({
-  station: stationSchema,
-  warningKey: z.string().optional(),
-});
 export const activityItemSchema = z
   .object({
     id: z.string().optional(),
@@ -254,10 +191,6 @@ export const activityItemSchema = z
   .passthrough();
 export const activityLogResponseSchema = z.object({
   activity: z.array(activityItemSchema),
-});
-export const voterCapResponseSchema = z.object({
-  station: stationSchema,
-  warningKey: z.string().optional(),
 });
 export const startVotingResponseSchema = z.discriminatedUnion(
   "requiresConfirmation",
@@ -274,23 +207,6 @@ export const startVotingResponseSchema = z.discriminatedUnion(
     }),
   ],
 );
-export const voterCountResponseSchema = z.object({ updatedCount: z.number() });
-export const voterIntegritySchema = z.object({
-  approvedVoters: z.number().int().nonnegative(),
-  ballotsCast: z.number().int().nonnegative(),
-  abstentions: z.number().int().nonnegative(),
-  possibleDuplicates: z.number().int().nonnegative(),
-  alert: z.boolean(),
-});
-export const voterActionSchema = z.object({
-  voterId: z.string(),
-  status: z.enum(["PENDING", "APPROVED", "REJECTED", "VOTED", "REVOKED"]),
-});
-export const voterTokenSchema = z.object({ token: z.string().min(1) });
-export const voterExportSchema = z.string().refine((value) => {
-  const header = value.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0];
-  return header === "full_name,phone_number,status";
-});
 export const voteResultsSchema = z.array(
   z.object({
     id: z.string(),
@@ -307,7 +223,6 @@ export const voteResultsSchema = z.array(
 
 export type HostDto = z.infer<typeof hostDtoSchema>;
 export type StationDto = z.infer<typeof stationSchema>;
-export type VoterDto = z.infer<typeof voterSchema>;
 export type PublicStationDto = z.infer<typeof publicStationResponseSchema>;
 export type AnalyticsSnapshot = z.infer<typeof analyticsSnapshotSchema>;
 export type AnalyticsAudit = z.infer<typeof analyticsAuditSchema>;

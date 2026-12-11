@@ -40,7 +40,6 @@ describe("first-load JavaScript budgets", () => {
     ) as Parameters<typeof routeSize>[0];
 
     const voterRoutes = [
-      "/s/[publicId]/register/page",
       "/s/[publicId]/ballot/page",
     ];
     for (const route of voterRoutes) {

@@ -4,14 +4,12 @@ import {
   candidateResponseSchema,
   activityLogResponseSchema,
   launchStationResponseSchema,
-  registrationConfigResponseSchema,
   startVotingResponseSchema,
   stationCategoriesResponseSchema,
   stationCategoryResponseSchema,
   stationListSchema,
   stationResponseSchema,
   uploadSignatureSchema,
-  voterCapResponseSchema,
   type StationDto,
 } from "./schemas";
 import { STATION_LIMITS } from "@/lib/shared/station-constants";
@@ -23,7 +21,6 @@ const stationCreateSchema = z.object({
   mode: z.enum(["PUBLIC_POLL", "CLOSED_VOTE"]),
   resultsVisibility: z.enum(["IMMEDIATE", "CONCEALED"]).optional(),
   allowAbstain: z.boolean(),
-  mobileOnly: z.boolean(),
 });
 const stationUpdateSchema = stationCreateSchema
   .partial()
@@ -37,19 +34,6 @@ const candidateInputSchema = z.object({
 const candidateUpdateSchema = candidateInputSchema
   .partial()
   .refine((value) => Object.keys(value).length > 0);
-const registrationConfigSchema = z.object({
-  voterCap: z
-    .number()
-    .int()
-    .min(STATION_LIMITS.registration.minimumVoters)
-    .max(STATION_LIMITS.registration.maximumVoters),
-  durationHours: z
-    .number()
-    .int()
-    .min(STATION_LIMITS.registration.minimumDurationHours)
-    .max(STATION_LIMITS.registration.maximumDurationHours)
-    .optional(),
-});
 const votingConfigSchema = z.object({
   startMode: z.enum(["NOW", "SCHEDULED"]),
   startsAt: z.string().datetime().optional(),
@@ -59,16 +43,6 @@ const votingConfigSchema = z.object({
     .min(STATION_LIMITS.voting.minimumDurationMinutes)
     .max(STATION_LIMITS.voting.maximumDurationMinutes)
     .optional(),
-});
-const extendRegistrationSchema = z.object({
-  additionalHours: z.number().int().positive().max(24),
-});
-const voterCapSchema = z.object({
-  voterCap: z
-    .number()
-    .int()
-    .min(STATION_LIMITS.registration.minimumVoters)
-    .max(STATION_LIMITS.registration.maximumVoters),
 });
 
 export type StationCreateInput = z.infer<typeof stationCreateSchema>;
@@ -187,39 +161,6 @@ export const stationsApi = {
       `/api/v1/host/stations/${encodeURIComponent(id)}/candidates/${encodeURIComponent(candidate)}`,
       z.undefined(),
       { method: "DELETE" },
-    );
-  },
-  configureRegistration(
-    stationId: string,
-    input: z.infer<typeof registrationConfigSchema>,
-  ) {
-    const id = idSchema.parse(stationId);
-    return apiFetch(
-      `/api/v1/host/stations/${encodeURIComponent(id)}/registration-config`,
-      registrationConfigResponseSchema,
-      { method: "PUT", body: registrationConfigSchema.parse(input) },
-    );
-  },
-  extendRegistration(
-    stationId: string,
-    input: z.infer<typeof extendRegistrationSchema>,
-  ) {
-    const id = idSchema.parse(stationId);
-    return apiFetch(
-      `/api/v1/host/stations/${encodeURIComponent(id)}/extend-registration`,
-      stationResponseSchema,
-      {
-        method: "POST",
-        body: extendRegistrationSchema.parse(input),
-      },
-    );
-  },
-  updateVoterCap(stationId: string, input: z.infer<typeof voterCapSchema>) {
-    const id = idSchema.parse(stationId);
-    return apiFetch(
-      `/api/v1/host/stations/${encodeURIComponent(id)}/voter-cap`,
-      voterCapResponseSchema,
-      { method: "PATCH", body: voterCapSchema.parse(input) },
     );
   },
   configureVoting(

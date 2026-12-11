@@ -88,6 +88,7 @@ export function LandingPage() {
         </div>
       </section>
       <footer className="landing-footer">
+        <p>{t("home.audience")}</p>
         <Link href="/terms">{t("home.terms")}</Link>
         <Link href="/privacy">{t("home.privacy")}</Link>
       </footer>

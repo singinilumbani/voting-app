@@ -20,12 +20,11 @@ const station = {
   publicId: "station-one",
   name: "Community election",
   mode: "CLOSED_VOTE" as const,
-  status: "VOTE_OPEN",
+  status: "OPEN",
   regStartsAt: null,
   regEndsAt: null,
   voteStartsAt: "2026-11-24T20:00:00.000Z",
   voteEndsAt: "2026-11-24T22:00:00.000Z",
-  mobileOnly: false,
   allowAbstain: true,
   resultsVisibility: "CONCEALED" as const,
 };

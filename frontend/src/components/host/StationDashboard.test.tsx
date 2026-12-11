@@ -16,12 +16,11 @@ const sampleStation: StationDto = {
   publicId: "public-1",
   name: "Community election",
   mode: "CLOSED_VOTE",
-  status: "REG_OPEN",
+  status: "OPEN",
   regStartsAt: "2026-11-14T20:00:00.000Z",
   regEndsAt: "2026-11-15T08:00:00.000Z",
   voteStartsAt: null,
   voteEndsAt: null,
-  registeredCount: 34,
   ballotsCast: 0,
 };
 
@@ -78,7 +77,7 @@ describe("station dashboard", () => {
         search: "community",
       }),
     );
-    expect(await screen.findByText("34 voters registered")).toBeInTheDocument();
+    expect(await screen.findByText("0 ballots cast")).toBeInTheDocument();
   });
 
   it("shows account purge, inactivity, and payment warnings", async () => {

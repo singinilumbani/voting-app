@@ -458,9 +458,7 @@ export function StationAnalytics({
 }: StationAnalyticsProps) {
   const t = useT();
   const visiblePollInterval = usePollingInterval(analyticsPollIntervalMs);
-  const votingOpen = ["VOTE_OPEN", "VOTING_OPEN"].includes(
-    stationStatus.toUpperCase(),
-  );
+  const votingOpen = stationStatus.toUpperCase() === "OPEN";
   const snapshotQuery = useQuery({
     queryKey: ["station-analytics", stationId],
     queryFn: () => analyticsApi.snapshot(stationId),
@@ -483,7 +481,7 @@ export function StationAnalytics({
       : "reconnecting";
   const fallbackState =
     snapshot?.state ??
-    (["VOTE_CLOSED", "VOTING_CLOSED", "ARCHIVED"].includes(
+    (["CLOSED", "ARCHIVED"].includes(
       stationStatus.toUpperCase(),
     )
       ? "FINAL"
