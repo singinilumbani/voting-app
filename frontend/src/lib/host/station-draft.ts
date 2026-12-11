@@ -5,6 +5,7 @@ export const stationDraftChangedEvent = "vote:station-draft-changed";
 
 const stationDraftSchema = z.object({
   stationId: z.string().min(1).optional(),
+  draftSessionId: z.string().min(1).optional(),
   step: z.number().int().min(0).max(4),
   basics: z.object({
     name: z.string(),
@@ -12,6 +13,8 @@ const stationDraftSchema = z.object({
     mode: z.enum(["PUBLIC_POLL", "CLOSED_VOTE"]),
     resultsVisibility: z.enum(["IMMEDIATE", "CONCEALED"]),
     allowAbstain: z.boolean(),
+    logoStagingPublicId: z.string().optional(),
+    logoPublicId: z.string().optional(),
   }),
   voting: z.object({
     startMode: z.enum(["NOW", "SCHEDULED"]),
@@ -24,9 +27,9 @@ const stationDraftSchema = z.object({
     .object({
       categoryId: z.string(),
       candidateId: z.string().optional(),
+      candidateUuid: z.string().optional(),
       name: z.string(),
-      imageUrl: z.string().url().optional(),
-      imageDataUrl: z.string().optional(),
+      stagingPublicId: z.string().optional(),
     })
     .nullable(),
 });

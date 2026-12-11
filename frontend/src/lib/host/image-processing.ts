@@ -1,51 +1,45 @@
-import { STATION_LIMITS } from "@/lib/shared/station-constants";
+export const MAX_ORIGINAL_IMAGE_BYTES = 15 * 1024 * 1024;
 
-export async function prepareSquareImage(file: File): Promise<Blob> {
-  if (file.size > STATION_LIMITS.image.maximumFileBytes) {
+export async function prepareSquareImage(
+  file: File,
+  maxBytes = 2 * 1024 * 1024,
+): Promise<Blob> {
+  if (file.size > MAX_ORIGINAL_IMAGE_BYTES) {
     throw new Error("station.image.tooLarge");
   }
 
-  const bitmap = await createImageBitmap(file);
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("station.image.processingFailed");
+  }
+
+  const side = Math.min(800, bitmap.width, bitmap.height);
   const cropSide = Math.min(bitmap.width, bitmap.height);
-  const outputSide = Math.min(STATION_LIMITS.image.maximumSideLength, cropSide);
   const cropX = Math.floor((bitmap.width - cropSide) / 2);
   const cropY = Math.floor((bitmap.height - cropSide) / 2);
   const canvas = document.createElement("canvas");
-  canvas.width = outputSide;
-  canvas.height = outputSide;
-
+  canvas.width = side;
+  canvas.height = side;
   const context = canvas.getContext("2d");
   if (!context) {
     bitmap.close();
     throw new Error("station.image.processingFailed");
   }
-
-  context.drawImage(
-    bitmap,
-    cropX,
-    cropY,
-    cropSide,
-    cropSide,
-    0,
-    0,
-    outputSide,
-    outputSide,
-  );
+  context.drawImage(bitmap, cropX, cropY, cropSide, cropSide, 0, 0, side, side);
   bitmap.close();
 
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          reject(new Error("station.image.processingFailed"));
-          return;
-        }
-        resolve(blob);
-      },
-      "image/jpeg",
-      0.85,
-    );
-  });
+  const formats = ["image/webp", "image/jpeg"] as const;
+  for (const type of formats) {
+    for (let quality = 0.9; quality >= 0.1; quality -= 0.1) {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, type, quality),
+      );
+      if (blob && blob.size <= maxBytes) return blob;
+    }
+  }
+  throw new Error("station.image.tooLarge");
 }
 
 export function blobToDataUrl(blob: Blob): Promise<string> {

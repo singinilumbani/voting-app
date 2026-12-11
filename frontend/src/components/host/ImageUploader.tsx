@@ -7,18 +7,20 @@ import { M3Button } from "@/components/ui/primitives";
 import { M3ModalDialog } from "@/components/ui/dialogs";
 import { stationsApi } from "@/lib/api/stations";
 import { ApiError } from "@/lib/api/client";
-import { blobToDataUrl, prepareSquareImage } from "@/lib/host/image-processing";
+import { prepareSquareImage } from "@/lib/host/image-processing";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 
 const cloudinaryResponseSchema = z.object({
-  secure_url: z.string().url(),
+  public_id: z.string().min(1),
 });
 
 export type ImageUploaderProps = Readonly<{
   stationId: string;
-  imageUrl: string | null;
-  draftImageDataUrl?: string;
-  onImageUrlChange: (imageUrl: string | null) => void;
-  onDraftImageChange: (dataUrl: string | undefined) => void;
+  kind: "candidate_photo" | "host_branding";
+  candidateUuid?: string;
+  draftSessionId: string;
+  publicId?: string | null;
+  onStagingPublicIdChange: (publicId: string | null) => void;
   onUploadStateChange: (uploading: boolean) => void;
   fileLabel: string;
   previewLabel: string;
@@ -68,7 +70,7 @@ function uploadToCloudinary(
         reject(new Error("station.image.uploadFailed"));
         return;
       }
-      resolve(parsed.data.secure_url);
+      resolve(parsed.data.public_id);
     });
     request.addEventListener("error", () =>
       reject(new Error("station.image.uploadFailed")),
@@ -82,17 +84,20 @@ function uploadToCloudinary(
     body.append("api_key", signature.apiKey);
     body.append("timestamp", String(signature.timestamp));
     body.append("signature", signature.signature);
-    body.append("folder", signature.folder);
+    if (signature.publicId) body.append("public_id", signature.publicId);
+    if (signature.assetFolder) body.append("asset_folder", signature.assetFolder);
+    if (signature.uploadPreset) body.append("upload_preset", signature.uploadPreset);
     request.send(body);
   });
 }
 
 export function ImageUploader({
   stationId,
-  imageUrl,
-  draftImageDataUrl,
-  onImageUrlChange,
-  onDraftImageChange,
+  kind,
+  candidateUuid,
+  draftSessionId,
+  publicId,
+  onStagingPublicIdChange,
   onUploadStateChange,
   fileLabel,
   previewLabel,
@@ -111,7 +116,9 @@ export function ImageUploader({
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const preview = draftImageDataUrl ?? imageUrl;
+  const preview = publicId
+    ? cloudinaryImageUrl(publicId, "ballot_card_thumb")
+    : null;
 
   async function upload(blob: Blob) {
     setBusy(true);
@@ -119,14 +126,24 @@ export function ImageUploader({
     setFailure(null);
     setProgress(0);
     try {
-      const signature = await stationsApi.signUpload(stationId);
-      const uploadedImage = await uploadToCloudinary(
+      const signature = await stationsApi.signUpload(stationId, {
+        kind,
+        ...(candidateUuid ? { candidateUuid } : {}),
+        draftSessionId,
+      });
+      const maxBytes = signature.maxBytes ?? 2 * 1024 * 1024;
+      const resized = blob.size > maxBytes
+        ? await prepareSquareImage(
+            new File([blob], "candidate.jpg", { type: blob.type }),
+            maxBytes,
+          )
+        : blob;
+      const stagingPublicId = await uploadToCloudinary(
         signature,
-        blob,
+        resized,
         setProgress,
       );
-      onImageUrlChange(uploadedImage);
-      onDraftImageChange(undefined);
+      onStagingPublicIdChange(stagingPublicId);
       setPreparedBlob(null);
     } catch (error) {
       setFailure(
@@ -148,13 +165,10 @@ export function ImageUploader({
     event.currentTarget.value = "";
     setFailure(null);
     setPreparedBlob(null);
-    onDraftImageChange(undefined);
     onUploadStateChange(true);
     try {
-      const blob = await prepareSquareImage(file);
-      const dataUrl = await blobToDataUrl(blob);
+      const blob = await prepareSquareImage(file, 2 * 1024 * 1024);
       setPreparedBlob(blob);
-      onDraftImageChange(dataUrl);
       await upload(blob);
     } catch (error) {
       setFailure(
@@ -170,21 +184,6 @@ export function ImageUploader({
   async function retryUpload() {
     if (preparedBlob) {
       await upload(preparedBlob);
-      return;
-    }
-    if (draftImageDataUrl) {
-      onUploadStateChange(true);
-      try {
-        const blob = await fetch(draftImageDataUrl).then((response) =>
-          response.blob(),
-        );
-        setPreparedBlob(blob);
-        await upload(blob);
-      } catch {
-        setFailure("station.image.processing_failed");
-      } finally {
-        onUploadStateChange(false);
-      }
       return;
     }
     fileInput.current?.click();
@@ -218,8 +217,7 @@ export function ImageUploader({
           variant="text"
           disabled={busy}
           onClick={() => {
-            onImageUrlChange(null);
-            onDraftImageChange(undefined);
+            onStagingPublicIdChange(null);
             setPreparedBlob(null);
           }}
         >

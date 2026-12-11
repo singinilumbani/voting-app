@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n";
 import { ApiError } from "@/lib/api/client";
 import { votingApi } from "@/lib/api/voting";
 import type { PublicStationDto } from "@/lib/api/schemas";
-import { withCloudinaryCandidateTransform } from "@/lib/cloudinary-image";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 import {
   clearBallotDraft,
   clearBallotSession,
@@ -56,9 +56,18 @@ export function CandidateCard({
       onClick={onSelect}
     >
       {candidate.imageUrl ? (
-        <span className="voter-candidate__image">
+        <span
+          className="voter-candidate__image"
+          style={{
+            backgroundImage: `url(${cloudinaryImageUrl(
+              candidate.imageUrl,
+              "ballot_card_placeholder",
+            )})`,
+            backgroundSize: "cover",
+          }}
+        >
           <Image
-            src={withCloudinaryCandidateTransform(candidate.imageUrl, 512)}
+            src={cloudinaryImageUrl(candidate.imageUrl, "ballot_card_thumb")}
             alt=""
             fill
             sizes="(max-width: 767px) 50vw, 16rem"

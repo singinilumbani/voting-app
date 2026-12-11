@@ -1,15 +1,20 @@
+export type CloudinaryNamedTransform =
+  | "ballot_card_thumb"
+  | "ballot_card_placeholder";
+
+export function cloudinaryImageUrl(
+  publicId: string,
+  transform: CloudinaryNamedTransform,
+): string {
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  if (!cloudName) return "";
+  return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/image/upload/${transform}/${publicId}`;
+}
+
 export function withCloudinaryCandidateTransform(
-  source: string,
+  publicId: string,
   width: number,
 ): string {
-  if (!source.includes("res.cloudinary.com/") || !source.includes("/upload/")) {
-    return source;
-  }
-  if (/\/upload\/[^/]*(f_auto|q_auto|w_\d+)/.test(source)) {
-    return source;
-  }
-  return source.replace(
-    "/upload/",
-    `/upload/f_auto,q_auto,w_${Math.max(64, width)}/`,
-  );
+  void width;
+  return cloudinaryImageUrl(publicId, "ballot_card_thumb");
 }

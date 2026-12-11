@@ -160,7 +160,7 @@ describe("station detail", () => {
       expect(stationsApi.updateCandidate).toHaveBeenCalledWith(
         "station-6",
         "candidate-1",
-        { name: "Alice Updated", picture: null },
+        { name: "Alice Updated" },
       ),
     );
 

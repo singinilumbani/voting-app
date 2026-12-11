@@ -40,7 +40,7 @@ import { STATION_LIMITS } from "@/lib/shared/station-constants";
 import { CandidateEditorDialog } from "./CandidateEditorDialog";
 import { StationAnalytics } from "./StationAnalytics";
 import { HostShell, SessionGate } from "./HostPages";
-import { withCloudinaryCandidateTransform } from "@/lib/cloudinary-image";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 
 const LazyQRCode = dynamic(
   () => import("qrcode.react").then((module) => module.QRCodeSVG),
@@ -348,8 +348,7 @@ function CandidatesTab({
   const [dialogCategoryId, setDialogCategoryId] = useState<string | null>(null);
   const [candidate, setCandidate] = useState<CandidateDto | undefined>();
   const [name, setName] = useState("");
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [draftImageDataUrl, setDraftImageDataUrl] = useState<string>();
+  const [stagingPublicId, setStagingPublicId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -362,8 +361,7 @@ function CandidatesTab({
     setDialogCategoryId(null);
     setCandidate(undefined);
     setName("");
-    setImageUrl(null);
-    setDraftImageDataUrl(undefined);
+    setStagingPublicId(null);
     setError(null);
   }
 
@@ -371,8 +369,11 @@ function CandidatesTab({
     setDialogCategoryId(categoryId);
     setCandidate(selected);
     setName(selected?.name ?? "");
-    setImageUrl(selected?.imageUrl ?? selected?.picture ?? null);
-    setDraftImageDataUrl(undefined);
+    setStagingPublicId(
+      selected?.cloudinaryPublicId ??
+        selected?.cloudinary_public_id ??
+        null,
+    );
     setError(null);
   }
 
@@ -387,11 +388,7 @@ function CandidatesTab({
     try {
       const input = {
         name: name.trim(),
-        ...(candidate
-          ? { picture: imageUrl }
-          : imageUrl
-            ? { picture: imageUrl }
-            : {}),
+        ...(stagingPublicId ? { stagingPublicId } : {}),
       };
       const response = candidate
         ? await stationsApi.updateCandidate(stationId, candidate.id, input)
@@ -471,12 +468,13 @@ function CandidatesTab({
           </header>
           <div className="station-detail__candidate-grid">
             {(category.candidates ?? []).map((item) => {
-              const image = item.imageUrl ?? item.picture;
+              const image =
+                item.cloudinaryPublicId ?? item.cloudinary_public_id ?? null;
               return (
                 <article key={item.id} className="station-detail__candidate">
                   {image && (
                     <Image
-                      src={withCloudinaryCandidateTransform(image, 256)}
+                      src={cloudinaryImageUrl(image, "ballot_card_thumb")}
                       alt={t("station.candidateImage", { name: item.name })}
                       width={128}
                       height={128}
@@ -522,16 +520,16 @@ function CandidatesTab({
       <CandidateEditorDialog
         open={dialogCategoryId !== null}
         stationId={stationId}
+        candidateUuid={candidate?.id ?? crypto.randomUUID()}
+        draftSessionId={stationId}
         editing={candidate !== undefined}
         name={name}
-        imageUrl={imageUrl}
-        draftImageDataUrl={draftImageDataUrl}
+        stagingPublicId={stagingPublicId}
         busy={busy}
         uploading={uploading}
         error={error ? t(error) : undefined}
         onNameChange={setName}
-        onImageUrlChange={setImageUrl}
-        onDraftImageChange={setDraftImageDataUrl}
+        onStagingPublicIdChange={setStagingPublicId}
         onUploadStateChange={setUploading}
         onClose={closeEditor}
         onSave={(event) => void saveCandidate(event)}

@@ -70,7 +70,10 @@ export async function mockCloudinaryUpload(page: Page): Promise<void> {
         apiKey: "e2e-api-key",
         timestamp: Math.floor(Date.now() / 1000),
         signature: "e2e-signature",
-        folder: "voting-app",
+        publicId: "dev/staging/e2e/e2e-draft/e2e-candidate",
+        assetFolder: "voting-app/dev/staging/e2e/e2e-draft",
+        uploadPreset: "candidate_photo_signed",
+        maxBytes: 2097152,
       }),
     });
   });
@@ -79,8 +82,7 @@ export async function mockCloudinaryUpload(page: Page): Promise<void> {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        secure_url:
-          "https://res.cloudinary.com/demo/image/upload/e2e-candidate.png",
+        public_id: "dev/staging/e2e/e2e-draft/e2e-candidate",
       }),
     });
   });

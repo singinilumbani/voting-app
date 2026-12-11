@@ -15,7 +15,7 @@
 | `/verify-email-verified`         | Verification success      | Sign-in link                                                                                                     |
 | `/verification-link-expired`     | Expired verification link | Shown for an invalid or expired verification token                                                               |
 | `/host`                          | Host dashboard            | Empty and populated states, station filters/search, account warnings, and draft resume                           |
-| `/host/stations/new`             | Station setup wizard      | DRAFT setup for group details, positions and nominees; temporary roster stub for Restricted; launch and voting window |
+| `/host/stations/new`             | Station setup wizard      | DRAFT setup for group details, optional host logo, categories and nominees with signed staging uploads; temporary roster stub for Restricted; launch and voting window |
 | `/host/stations/[id]`            | Station detail overview   | Phase timeline, quick stats, public link/QR, activity, and contextual status action                              |
 | `/host/stations/[id]/overview`   | Station detail overview   | Overview tab route                                                                                               |
 | `/host/stations/[id]/candidates` | Station candidates        | Candidate controls follow DRAFT and read-only rules after OPEN/CLOSED/ARCHIVED |

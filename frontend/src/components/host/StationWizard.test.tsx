@@ -51,6 +51,9 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.spyOn(stationsApi, "create").mockResolvedValue({ station: emptyStation });
   vi.spyOn(stationsApi, "update").mockResolvedValue({ station: emptyStation });
+  vi.spyOn(stationsApi, "saveLogo").mockResolvedValue({
+    station: emptyStation,
+  });
   vi.spyOn(stationsApi, "configureVoting").mockResolvedValue({
     station: emptyStation,
   });

@@ -25,6 +25,8 @@ export const candidateSchema = z
     name: z.string(),
     imageUrl: z.string().url().nullable().optional(),
     picture: z.string().url().nullable().optional(),
+    cloudinaryPublicId: z.string().nullable().optional(),
+    cloudinary_public_id: z.string().nullable().optional(),
   })
   .passthrough();
 
@@ -54,6 +56,8 @@ export const stationSchema = z
     scheduled: z.boolean().optional(),
     ballotsCast: z.number().int().nonnegative().optional(),
     votingDurationMinutes: z.number().int().positive().optional(),
+    logoPublicId: z.string().nullable().optional(),
+    logo_public_id: z.string().nullable().optional(),
     categories: z.array(categorySchema).optional(),
   })
   .passthrough();
@@ -176,7 +180,11 @@ export const uploadSignatureSchema = z.object({
   apiKey: z.string().min(1),
   timestamp: z.number().int().positive(),
   signature: z.string().min(1),
-  folder: z.string().min(1),
+  publicId: z.string().min(1).optional(),
+  assetFolder: z.string().min(1).optional(),
+  uploadPreset: z.string().min(1).optional(),
+  maxBytes: z.number().int().positive().optional(),
+  folder: z.string().min(1).optional(),
 });
 export const activityItemSchema = z
   .object({

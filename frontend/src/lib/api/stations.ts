@@ -29,7 +29,7 @@ const stationUpdateSchema = stationCreateSchema
 const categoryInputSchema = z.object({ title: z.string().min(1) });
 const candidateInputSchema = z.object({
   name: z.string().min(1),
-  picture: z.string().url().nullable().optional(),
+  stagingPublicId: z.string().min(1).optional(),
 });
 const candidateUpdateSchema = candidateInputSchema
   .partial()
@@ -182,12 +182,37 @@ export const stationsApi = {
       { method: "POST" },
     );
   },
-  signUpload(stationId: string) {
+  signUpload(
+    stationId: string,
+    input: {
+      kind: "candidate_photo" | "host_branding";
+      candidateUuid?: string;
+      draftSessionId: string;
+    },
+  ) {
     const id = idSchema.parse(stationId);
+    const body = z
+      .object({
+        kind: z.enum(["candidate_photo", "host_branding"]),
+        candidateUuid: z.string().optional(),
+        draftSessionId: z.string().min(1),
+      })
+      .parse(input);
     return apiFetch(
       `/api/v1/host/stations/${encodeURIComponent(id)}/uploads/sign`,
       uploadSignatureSchema,
-      { method: "POST" },
+      { method: "POST", body },
+    );
+  },
+  saveLogo(stationId: string, stagingPublicId: string) {
+    const id = idSchema.parse(stationId);
+    const body = z.object({ stagingPublicId: z.string().min(1) }).parse({
+      stagingPublicId,
+    });
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/logo`,
+      stationResponseSchema,
+      { method: "PUT", body },
     );
   },
   startVoting(stationId: string, confirm = false) {

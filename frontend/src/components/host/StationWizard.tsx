@@ -33,7 +33,6 @@ import {
 import { stationsApi } from "@/lib/api/stations";
 import type { StationDto } from "@/lib/api/schemas";
 import { PaymentGateDialog } from "./PaymentGateDialog";
-import { withCloudinaryCandidateTransform } from "@/lib/cloudinary-image";
 
 const LazyQRCode = dynamic(
   () => import("qrcode.react").then((module) => module.QRCodeSVG),
@@ -41,6 +40,8 @@ const LazyQRCode = dynamic(
 );
 import { STATION_LIMITS } from "@/lib/shared/station-constants";
 import { CandidateEditorDialog } from "./CandidateEditorDialog";
+import { ImageUploader } from "./ImageUploader";
+import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 
 type CategoryDto = NonNullable<StationDto["categories"]>[number];
 type CandidateDto = NonNullable<CategoryDto["candidates"]>[number];
@@ -53,6 +54,7 @@ type StationWizardProps = Readonly<{
 function freshDraft(): StationWizardDraft {
   return {
     step: 0,
+    draftSessionId: crypto.randomUUID(),
     basics: {
       name: "",
       description: "",
@@ -86,7 +88,11 @@ function needsMoreCandidates(category: CategoryDto): boolean {
 }
 
 function candidateImage(candidate: CandidateDto): string | null {
-  return candidate.imageUrl ?? candidate.picture ?? null;
+  return (
+    candidate.cloudinaryPublicId ??
+    candidate.cloudinary_public_id ??
+    null
+  );
 }
 
 function localDateTimeValue(date: Date): string {
@@ -130,6 +136,8 @@ export function StationWizard({
     null,
   );
   const [candidateUploading, setCandidateUploading] = useState(false);
+  const [logoPublicId, setLogoPublicId] = useState<string | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
   const [launchOpen, setLaunchOpen] = useState(false);
   const [paymentGateOpen, setPaymentGateOpen] = useState(false);
   const [launchResult, setLaunchResult] = useState<{
@@ -156,6 +164,9 @@ export function StationWizard({
     setStation(stationDto);
     setLocked(stationDto.status.toUpperCase() !== "DRAFT");
     setCategories(stationDto.categories ?? []);
+    setLogoPublicId(
+      stationDto.logoPublicId ?? stationDto.logo_public_id ?? null,
+    );
     setDraft((current) => ({
       ...current,
       stationId: id,
@@ -166,6 +177,10 @@ export function StationWizard({
         resultsVisibility:
           stationDto.resultsVisibility ?? current.basics.resultsVisibility,
         allowAbstain: stationDto.allowAbstain ?? false,
+        logoPublicId:
+          stationDto.logoPublicId ??
+          stationDto.logo_public_id ??
+          current.basics.logoPublicId,
       },
       voting: {
         startMode: stationDto.scheduled ? "SCHEDULED" : "NOW",
@@ -190,10 +205,16 @@ export function StationWizard({
         setStation(response.station);
         setLocked(response.station.status.toUpperCase() !== "DRAFT");
         setCategories(response.station.categories ?? []);
+        setLogoPublicId(
+          response.station.logoPublicId ??
+            response.station.logo_public_id ??
+            saved.basics.logoPublicId ??
+            null,
+        );
       }
       setDraft(saved);
       setPersistDraft(true);
-      setCandidateImageUrl(saved.pendingCandidate?.imageUrl ?? null);
+      setCandidateImageUrl(saved.pendingCandidate?.stagingPublicId ?? null);
       setCandidateModalOpen(saved.pendingCandidate !== null);
       setResumePrompt(null);
       setResumeOpen(false);
@@ -228,7 +249,7 @@ export function StationWizard({
           ) {
             if (resumeSavedDraft) {
               setDraft(saved);
-              setCandidateImageUrl(saved.pendingCandidate?.imageUrl ?? null);
+              setCandidateImageUrl(saved.pendingCandidate?.stagingPublicId ?? null);
               setCandidateModalOpen(saved.pendingCandidate !== null);
               setPersistDraft(true);
             } else {
@@ -327,7 +348,35 @@ export function StationWizard({
         setError("errors.internal");
         return;
       }
-      setStation(response.station);
+      const logoStagingPublicId = draft.basics.logoStagingPublicId;
+      if (logoStagingPublicId) {
+        const logoResponse = await stationsApi.saveLogo(
+          id,
+          logoStagingPublicId,
+        );
+        setStation(logoResponse.station);
+        setLogoPublicId(
+          logoResponse.station.logoPublicId ??
+            logoResponse.station.logo_public_id ??
+            logoStagingPublicId,
+        );
+        setDraft((current) => ({
+          ...current,
+          stationId: id,
+          step: 1,
+          basics: {
+            ...current.basics,
+            logoStagingPublicId: undefined,
+            logoPublicId:
+              logoResponse.station.logoPublicId ??
+              logoResponse.station.logo_public_id ??
+              logoStagingPublicId,
+          },
+        }));
+      } else {
+        setStation(response.station);
+        setDraft((current) => ({ ...current, stationId: id, step: 1 }));
+      }
       setLocked(false);
       setCategories(response.station.categories ?? categories);
       setDraft((current) => ({ ...current, stationId: id, step: 1 }));
@@ -448,8 +497,9 @@ export function StationWizard({
       pendingCandidate: {
         categoryId: category.id,
         ...(candidate ? { candidateId: candidate.id } : {}),
+        candidateUuid: candidate?.id ?? crypto.randomUUID(),
         name: candidate?.name ?? "",
-        ...(imageUrl ? { imageUrl } : {}),
+        ...(imageUrl ? { stagingPublicId: imageUrl } : {}),
       },
     }));
     setPersistDraft(true);
@@ -460,6 +510,50 @@ export function StationWizard({
     setCandidateModalOpen(false);
     setDraft((current) => ({ ...current, pendingCandidate: null }));
     setCandidateImageUrl(null);
+  }
+
+  async function promoteLogoAndContinue() {
+    if (!activeStationId) {
+      setError("errors.internal");
+      return;
+    }
+    if (categories.length === 0) {
+      setError("station.validation.minimumCategories");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const stagingPublicId = draft.basics.logoStagingPublicId;
+      if (stagingPublicId) {
+        const response = await stationsApi.saveLogo(
+          activeStationId,
+          stagingPublicId,
+        );
+        setStation(response.station);
+        setLogoPublicId(
+          response.station.logoPublicId ??
+            response.station.logo_public_id ??
+            stagingPublicId,
+        );
+        setDraft((current) => ({
+          ...current,
+          basics: {
+            ...current.basics,
+            logoStagingPublicId: undefined,
+            logoPublicId:
+              response.station.logoPublicId ??
+              response.station.logo_public_id ??
+              stagingPublicId,
+          },
+        }));
+      }
+      moveToStep(2);
+    } catch (failure) {
+      setError(errorKey(failure));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function saveCandidate(event: FormEvent<HTMLFormElement>) {
@@ -475,11 +569,7 @@ export function StationWizard({
     try {
       const input = {
         name: pending.name.trim(),
-        ...(pending.candidateId
-          ? { picture: candidateImageUrl }
-          : candidateImageUrl
-            ? { picture: candidateImageUrl }
-            : {}),
+        ...(candidateImageUrl ? { stagingPublicId: candidateImageUrl } : {}),
       };
       let savedCandidate: CandidateDto;
       if (pending.candidateId) {
@@ -873,6 +963,40 @@ export function StationWizard({
           )}
           {draft.step === 1 && (
             <section className="station-wizard__form">
+              {activeStationId && (
+                <ImageUploader
+                  stationId={activeStationId}
+                  kind="host_branding"
+                  draftSessionId={draft.draftSessionId ?? activeStationId}
+                  publicId={
+                    draft.basics.logoStagingPublicId ??
+                    draft.basics.logoPublicId ??
+                    logoPublicId
+                  }
+                  onStagingPublicIdChange={(publicId) => {
+                    setLogoPublicId(publicId);
+                    setDraft((current) => ({
+                      ...current,
+                      basics: {
+                        ...current.basics,
+                        logoStagingPublicId: publicId ?? undefined,
+                      },
+                    }));
+                    setPersistDraft(true);
+                  }}
+                  onUploadStateChange={setLogoUploading}
+                  fileLabel={t("station.logoFile")}
+                  previewLabel={t("station.logoPreview")}
+                  removeLabel={t("station.removeLogo")}
+                  failureTitle={t("station.uploadFailureTitle")}
+                  failureDescription={t("station.uploadFailureDescription")}
+                  fileTooLarge={t("station.image.too_large")}
+                  retryLabel={t("station.retryUpload")}
+                  closeLabel={t("common.close")}
+                  uploadingLabel={t("station.uploading")}
+                  translateError={t}
+                />
+              )}
               <div className="station-inline-form">
                 <M3TextField
                   label={t("station.categoryName")}
@@ -991,13 +1115,9 @@ export function StationWizard({
               <WizardNavigation
                 backLabel={t("common.back")}
                 nextLabel={t("common.next")}
-                busy={busy}
+                busy={busy || logoUploading}
                 onBack={goBack}
-                onNext={() => {
-                  if (categories.length === 0)
-                    setError("station.validation.minimumCategories");
-                  else moveToStep(2);
-                }}
+                onNext={() => void promoteLogoAndContinue()}
               />
             </section>
           )}
@@ -1035,12 +1155,23 @@ export function StationWizard({
                         <article
                           key={candidate.id}
                           className="station-candidate-card"
+                          style={
+                            candidateImage(candidate)
+                              ? {
+                                  backgroundImage: `url(${cloudinaryImageUrl(
+                                    candidateImage(candidate) ?? "",
+                                    "ballot_card_placeholder",
+                                  )})`,
+                                  backgroundSize: "cover",
+                                }
+                              : undefined
+                          }
                         >
                           {candidateImage(candidate) && (
                             <Image
-                              src={withCloudinaryCandidateTransform(
+                              src={cloudinaryImageUrl(
                                 candidateImage(candidate) ?? "",
-                                256,
+                                "ballot_card_thumb",
                               )}
                               alt={t("station.candidateImage", {
                                 name: candidate.name,
@@ -1261,10 +1392,11 @@ export function StationWizard({
       <CandidateEditorDialog
         open={candidateModalOpen && draft.pendingCandidate !== null}
         stationId={activeStationId ?? ""}
+        candidateUuid={draft.pendingCandidate?.candidateUuid}
+        draftSessionId={draft.draftSessionId ?? activeStationId ?? ""}
         editing={Boolean(draft.pendingCandidate?.candidateId)}
         name={draft.pendingCandidate?.name ?? ""}
-        imageUrl={candidateImageUrl}
-        draftImageDataUrl={draft.pendingCandidate?.imageDataUrl}
+        stagingPublicId={candidateImageUrl}
         busy={busy}
         uploading={candidateUploading}
         error={error ? t(error) : undefined}
@@ -1278,24 +1410,15 @@ export function StationWizard({
           setPersistDraft(true);
           setDirty(true);
         }}
-        onImageUrlChange={(imageUrl) => {
-          setCandidateImageUrl(imageUrl);
+        onStagingPublicIdChange={(publicId) => {
+          setCandidateImageUrl(publicId);
           setDraft((current) => ({
             ...current,
             pendingCandidate: current.pendingCandidate
               ? {
                   ...current.pendingCandidate,
-                  imageUrl: imageUrl ?? undefined,
+                  stagingPublicId: publicId ?? undefined,
                 }
-              : null,
-          }));
-          setPersistDraft(true);
-        }}
-        onDraftImageChange={(imageDataUrl) => {
-          setDraft((current) => ({
-            ...current,
-            pendingCandidate: current.pendingCandidate
-              ? { ...current.pendingCandidate, imageDataUrl }
               : null,
           }));
           setPersistDraft(true);

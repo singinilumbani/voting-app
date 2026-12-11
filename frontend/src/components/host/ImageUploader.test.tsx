@@ -1,14 +1,13 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stationsApi } from "@/lib/api/stations";
-import { blobToDataUrl, prepareSquareImage } from "@/lib/host/image-processing";
+import { prepareSquareImage } from "@/lib/host/image-processing";
 import { ImageUploader } from "./ImageUploader";
 
 vi.mock("@/lib/host/image-processing", () => ({
   prepareSquareImage: vi.fn(
     async () => new Blob(["image"], { type: "image/jpeg" }),
   ),
-  blobToDataUrl: vi.fn(async () => "data:image/jpeg;base64,preview"),
 }));
 
 let uploadStatuses: number[] = [];
@@ -25,8 +24,7 @@ class MockXhr extends EventTarget {
     this.responseText =
       this.status >= 200 && this.status < 300
         ? JSON.stringify({
-            secure_url:
-              "https://res.cloudinary.com/demo/image/upload/candidate.jpg",
+            public_id: "dev/staging/host-1/draft-1/candidate-1",
           })
         : JSON.stringify({ error: "upload failed" });
     queueMicrotask(() => this.dispatchEvent(new Event("load")));
@@ -37,9 +35,11 @@ function renderUploader(onImageUrlChange = vi.fn()) {
   return render(
     <ImageUploader
       stationId="station-1"
-      imageUrl={null}
-      onImageUrlChange={onImageUrlChange}
-      onDraftImageChange={vi.fn()}
+      kind="candidate_photo"
+      candidateUuid="candidate-1"
+      draftSessionId="draft-1"
+      publicId={null}
+      onStagingPublicIdChange={onImageUrlChange}
       onUploadStateChange={vi.fn()}
       fileLabel="Choose candidate image"
       previewLabel="Square crop preview"
@@ -60,13 +60,15 @@ beforeEach(() => {
   vi.mocked(prepareSquareImage).mockResolvedValue(
     new Blob(["image"], { type: "image/jpeg" }),
   );
-  vi.mocked(blobToDataUrl).mockResolvedValue("data:image/jpeg;base64,preview");
   vi.spyOn(stationsApi, "signUpload").mockResolvedValue({
     cloudName: "demo",
     apiKey: "test-key",
     timestamp: 100,
     signature: "signature",
-    folder: "voting-app",
+    publicId: "dev/staging/host-1/draft-1/candidate-1",
+    assetFolder: "voting-app/dev/staging/host-1/draft-1",
+    uploadPreset: "candidate_photo_signed",
+    maxBytes: 2097152,
   });
   vi.stubGlobal("XMLHttpRequest", MockXhr);
 });
@@ -88,10 +90,14 @@ describe("ImageUploader", () => {
 
     await waitFor(() =>
       expect(onImageUrlChange).toHaveBeenCalledWith(
-        "https://res.cloudinary.com/demo/image/upload/candidate.jpg",
+        "dev/staging/host-1/draft-1/candidate-1",
       ),
     );
-    expect(stationsApi.signUpload).toHaveBeenCalledWith("station-1");
+    expect(stationsApi.signUpload).toHaveBeenCalledWith("station-1", {
+      kind: "candidate_photo",
+      candidateUuid: "candidate-1",
+      draftSessionId: "draft-1",
+    });
   });
 
   it("shows an upload alert and retries after a Cloudinary failure", async () => {
@@ -113,7 +119,7 @@ describe("ImageUploader", () => {
 
     await waitFor(() =>
       expect(onImageUrlChange).toHaveBeenCalledWith(
-        "https://res.cloudinary.com/demo/image/upload/candidate.jpg",
+        "dev/staging/host-1/draft-1/candidate-1",
       ),
     );
   });

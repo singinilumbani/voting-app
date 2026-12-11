@@ -134,7 +134,10 @@ export default function PublicVotePage({
       candidates: (category.candidates ?? []).map((candidate) => ({
         id: candidate.id,
         name: candidate.name,
-        imageUrl: candidate.imageUrl ?? candidate.picture ?? null,
+        imageUrl:
+          candidate.cloudinaryPublicId ??
+          candidate.cloudinary_public_id ??
+          null,
       })),
     }));
     if (status !== "OPEN") {

@@ -437,7 +437,7 @@ export const handlers: RequestHandler[] = [
       const body = z
         .object({
           name: z.string().min(1),
-          picture: z.string().url().nullable().optional(),
+          stagingPublicId: z.string().min(1).optional(),
         })
         .safeParse(await request.json());
       const category = station?.categories?.find(
@@ -449,7 +449,13 @@ export const handlers: RequestHandler[] = [
           { status: 400 },
         );
       }
-      const candidate = { id: crypto.randomUUID(), ...body.data };
+      const candidate = {
+        id: crypto.randomUUID(),
+        name: body.data.name,
+        ...(body.data.stagingPublicId
+          ? { cloudinaryPublicId: body.data.stagingPublicId }
+          : {}),
+      };
       addMockStationActivity(String(params.stationId), "CANDIDATE_ADDED");
       replaceMockStation({
         ...station,
@@ -470,7 +476,7 @@ export const handlers: RequestHandler[] = [
       const body = z
         .object({
           name: z.string().min(1).optional(),
-          picture: z.string().url().nullable().optional(),
+          stagingPublicId: z.string().min(1).optional(),
         })
         .safeParse(await request.json());
       const existingCandidate = station?.categories
@@ -482,7 +488,13 @@ export const handlers: RequestHandler[] = [
           { status: 404 },
         );
       }
-      const updatedCandidate = { ...existingCandidate, ...body.data };
+      const updatedCandidate = {
+        ...existingCandidate,
+        ...(body.data.name ? { name: body.data.name } : {}),
+        ...(body.data.stagingPublicId
+          ? { cloudinaryPublicId: body.data.stagingPublicId }
+          : {}),
+      };
       addMockStationActivity(String(params.stationId), "CANDIDATE_EDITED");
       const categories = station.categories?.map((category) => ({
         ...category,
@@ -512,21 +524,66 @@ export const handlers: RequestHandler[] = [
       return new HttpResponse(null, { status: 204 });
     },
   ),
-  http.post("/api/v1/host/stations/:stationId/uploads/sign", ({ params }) => {
+  http.post("/api/v1/host/stations/:stationId/uploads/sign", async ({ params, request }) => {
     if (!findMockStation(String(params.stationId))) {
       return HttpResponse.json(
         { error: { key: "errors.station.not_found" } },
         { status: 404 },
       );
     }
+    const body = z
+      .object({
+        kind: z.enum(["candidate_photo", "host_branding"]),
+        candidateUuid: z.string().optional(),
+        draftSessionId: z.string().min(1),
+      })
+      .safeParse(await request.json());
+    if (!body.success) {
+      return HttpResponse.json(
+        { error: { key: "errors.validation.failed" } },
+        { status: 400 },
+      );
+    }
+    const publicId =
+      body.data.kind === "host_branding"
+        ? `dev/staging/mock-host/mock-draft/logo`
+        : `dev/staging/mock-host/mock-draft/${body.data.candidateUuid ?? "candidate"}`;
+    const assetFolder = `voting-app/${publicId.slice(0, publicId.lastIndexOf("/"))}`;
     return HttpResponse.json({
       cloudName: "demo",
       apiKey: "mock-api-key",
       timestamp: 1_800_000_000,
       signature: "mock-signature",
-      folder: "voting-app",
+      publicId,
+      assetFolder,
+      uploadPreset:
+        body.data.kind === "host_branding"
+          ? "host_branding_signed"
+          : "candidate_photo_signed",
+      maxBytes: 2 * 1024 * 1024,
     });
   }),
+  http.put(
+    "/api/v1/host/stations/:stationId/logo",
+    async ({ params, request }) => {
+      const station = findMockStation(String(params.stationId));
+      const body = z
+        .object({ stagingPublicId: z.string().min(1) })
+        .safeParse(await request.json());
+      if (!station || !body.success) {
+        return HttpResponse.json(
+          { error: { key: station ? "errors.validation.failed" : "errors.station.not_found" } },
+          { status: station ? 400 : 404 },
+        );
+      }
+      const updated = {
+        ...station,
+        logoPublicId: body.data.stagingPublicId,
+      };
+      replaceMockStation(updated);
+      return HttpResponse.json({ station: updated });
+    },
+  ),
   http.put(
     "/api/v1/host/stations/:stationId/voting-config",
     async ({ params, request }) => {
@@ -637,8 +694,7 @@ export const handlers: RequestHandler[] = [
   ),
   http.post("https://api.cloudinary.com/v1_1/:cloudName/image/upload", () =>
     HttpResponse.json({
-      secure_url:
-        "https://res.cloudinary.com/demo/image/upload/mock-candidate.jpg",
+      public_id: "dev/staging/mock-host/mock-draft/mock-image",
     }),
   ),
   http.get("/api/v1/public/stations/:publicId", ({ params }) =>

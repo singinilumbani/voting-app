@@ -9,16 +9,16 @@ import { ImageUploader } from "./ImageUploader";
 export type CandidateEditorDialogProps = Readonly<{
   open: boolean;
   stationId: string;
+  candidateUuid?: string;
+  draftSessionId: string;
   editing: boolean;
   name: string;
-  imageUrl: string | null;
-  draftImageDataUrl?: string;
+  stagingPublicId: string | null;
   busy: boolean;
   uploading: boolean;
   error?: string;
   onNameChange: (name: string) => void;
-  onImageUrlChange: (imageUrl: string | null) => void;
-  onDraftImageChange: (dataUrl: string | undefined) => void;
+  onStagingPublicIdChange: (publicId: string | null) => void;
   onUploadStateChange: (uploading: boolean) => void;
   onClose: () => void;
   onSave: (event: FormEvent<HTMLFormElement>) => void;
@@ -27,16 +27,16 @@ export type CandidateEditorDialogProps = Readonly<{
 export function CandidateEditorDialog({
   open,
   stationId,
+  candidateUuid,
+  draftSessionId,
   editing,
   name,
-  imageUrl,
-  draftImageDataUrl,
+  stagingPublicId,
   busy,
   uploading,
   error,
   onNameChange,
-  onImageUrlChange,
-  onDraftImageChange,
+  onStagingPublicIdChange,
   onUploadStateChange,
   onClose,
   onSave,
@@ -61,10 +61,11 @@ export function CandidateEditorDialog({
         />
         <ImageUploader
           stationId={stationId}
-          imageUrl={imageUrl}
-          draftImageDataUrl={draftImageDataUrl}
-          onImageUrlChange={onImageUrlChange}
-          onDraftImageChange={onDraftImageChange}
+          kind="candidate_photo"
+          candidateUuid={candidateUuid}
+          draftSessionId={draftSessionId}
+          publicId={stagingPublicId}
+          onStagingPublicIdChange={onStagingPublicIdChange}
           onUploadStateChange={onUploadStateChange}
           fileLabel={t("station.imageFile")}
           previewLabel={t("station.imagePreview")}
@@ -87,7 +88,7 @@ export function CandidateEditorDialog({
           <M3Button
             type="submit"
             loading={busy}
-            disabled={uploading || Boolean(draftImageDataUrl && !imageUrl)}
+            disabled={uploading}
           >
             {t("common.save")}
           </M3Button>
