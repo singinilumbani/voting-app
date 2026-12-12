@@ -28,7 +28,7 @@ type BallotCategory = Readonly<{
   candidates: readonly Readonly<{
     id: string;
     name: string;
-    imageUrl: string | null;
+    imagePublicId: string | null;
   }>[];
 }>;
 
@@ -43,11 +43,21 @@ export function CandidateCard({
   selected,
   onSelect,
 }: Readonly<{
-  candidate: Readonly<{ id: string; name: string; imageUrl: string | null }>;
+  candidate: Readonly<{
+    id: string;
+    name: string;
+    imagePublicId: string | null;
+  }>;
   categoryTitle: string;
   selected: boolean;
   onSelect: () => void;
 }>) {
+  const imageUrl = candidate.imagePublicId
+    ? cloudinaryImageUrl(candidate.imagePublicId, "ballot_card_thumb")
+    : "";
+  const placeholderUrl = candidate.imagePublicId
+    ? cloudinaryImageUrl(candidate.imagePublicId, "ballot_card_placeholder")
+    : "";
   return (
     <button
       type="button"
@@ -55,19 +65,16 @@ export function CandidateCard({
       aria-pressed={selected}
       onClick={onSelect}
     >
-      {candidate.imageUrl ? (
+      {imageUrl && placeholderUrl ? (
         <span
           className="voter-candidate__image"
           style={{
-            backgroundImage: `url(${cloudinaryImageUrl(
-              candidate.imageUrl,
-              "ballot_card_placeholder",
-            )})`,
+            backgroundImage: `url(${placeholderUrl})`,
             backgroundSize: "cover",
           }}
         >
           <Image
-            src={cloudinaryImageUrl(candidate.imageUrl, "ballot_card_thumb")}
+            src={imageUrl}
             alt=""
             fill
             sizes="(max-width: 767px) 50vw, 16rem"

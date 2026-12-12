@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
 import type {
   AnalyticsAudit,
@@ -137,9 +138,9 @@ export function TurnoutGauge({
     );
   }
 
-  const approvedVoters = snapshot.approvedVoters ?? 0;
+  const rosterSize = snapshot.rosterSize ?? 0;
   const turnout =
-    approvedVoters > 0 ? (snapshot.ballotsCast / approvedVoters) * 100 : 0;
+    rosterSize > 0 ? (snapshot.ballotsCast / rosterSize) * 100 : 0;
   const ringValue = Math.min(100, Math.max(0, turnout));
   const turnoutLabel = `${turnout.toFixed(1)}%`;
 
@@ -161,7 +162,7 @@ export function TurnoutGauge({
       <p>
         {t("analytics.turnoutFraction", {
           ballots: snapshot.ballotsCast,
-          approved: approvedVoters,
+          roster: rosterSize,
         })}
       </p>
     </KpiCard>
@@ -173,7 +174,7 @@ function BallotsCastCard({
 }: Readonly<{ snapshot: AnalyticsSnapshot }>) {
   const t = useT();
   const denominator =
-    snapshot.stationMode === "CLOSED_VOTE" ? snapshot.approvedVoters : null;
+    snapshot.stationMode === "CLOSED_VOTE" ? snapshot.rosterSize ?? 0 : null;
   return (
     <KpiCard title={t("analytics.ballotsTitle")}>
       <strong className="analytics-kpi__value">
@@ -183,6 +184,42 @@ function BallotsCastCard({
       </strong>
       <span>{t("analytics.ballotsCastLabel")}</span>
     </KpiCard>
+  );
+}
+
+export function InvitationProgressPanel({
+  stationId,
+  snapshot,
+}: Readonly<{
+  stationId: string;
+  snapshot: AnalyticsSnapshot;
+}>) {
+  const t = useT();
+  const router = useRouter();
+  const counts = snapshot.invitationCounts;
+  if (snapshot.stationMode !== "CLOSED_VOTE" || !counts) return null;
+
+  return (
+    <M3Card as="section" className="analytics-invitations">
+      <h3>{t("analytics.invitationsTitle")}</h3>
+      <ul>
+        <li>{t("dispatch.sent", { count: counts.sent })}</li>
+        <li>{t("dispatch.queued", { count: counts.queued })}</li>
+        <li>{t("dispatch.failed", { count: counts.failed })}</li>
+        <li>{t("dispatch.notSent", { count: counts.notSent })}</li>
+      </ul>
+      <M3Button
+        type="button"
+        variant="outlined"
+        onClick={() =>
+          router.push(
+            `/host/stations/${encodeURIComponent(stationId)}/roster`,
+          )
+        }
+      >
+        {t("analytics.viewRoster")}
+      </M3Button>
+    </M3Card>
   );
 }
 
@@ -349,27 +386,15 @@ export function AuditDrawer({
 }
 
 export function CategoryLeaderboardCard({
-  stationId,
   category,
 }: Readonly<{
-  stationId: string;
   category: AnalyticsSnapshot["categories"][number];
 }>) {
   const t = useT();
-  const [auditOpen, setAuditOpen] = useState(false);
-  const auditId = `analytics-audit-${category.categoryId}`;
   return (
     <M3Card as="article" className="analytics-category">
       <header className="analytics-category__header">
         <h3>{category.title}</h3>
-        <M3Button
-          variant="text"
-          aria-expanded={auditOpen}
-          aria-controls={auditId}
-          onClick={() => setAuditOpen((open) => !open)}
-        >
-          {t("analytics.viewAuditFor", { category: category.title })}
-        </M3Button>
       </header>
       {category.candidates.length > 0 ? (
         <ol className="analytics-leaderboard">
@@ -380,13 +405,6 @@ export function CategoryLeaderboardCard({
       ) : (
         <p>{t("analytics.noResults")}</p>
       )}
-      <div id={auditId}>
-        <AuditDrawer
-          stationId={stationId}
-          open={auditOpen}
-          onClose={() => setAuditOpen(false)}
-        />
-      </div>
     </M3Card>
   );
 }
@@ -457,6 +475,7 @@ export function StationAnalytics({
   voteEndsAt,
 }: StationAnalyticsProps) {
   const t = useT();
+  const [auditOpen, setAuditOpen] = useState(false);
   const visiblePollInterval = usePollingInterval(analyticsPollIntervalMs);
   const votingOpen = stationStatus.toUpperCase() === "OPEN";
   const snapshotQuery = useQuery({
@@ -500,10 +519,23 @@ export function StationAnalytics({
             lastUpdated={snapshot?.lastUpdated}
           />
         </div>
-        <ExportMenu stationId={stationId} />
+        <div className="station-analytics__actions">
+          <M3Button
+            type="button"
+            variant="outlined"
+            aria-expanded={auditOpen}
+            onClick={() => setAuditOpen((open) => !open)}
+          >
+            {t("analytics.viewStationAudit")}
+          </M3Button>
+          <ExportMenu stationId={stationId} />
+        </div>
       </header>
       {snapshotQuery.error && (
         <M3Banner variant="error">{t(errorKey(snapshotQuery.error))}</M3Banner>
+      )}
+      {snapshot && stationMode === "CLOSED_VOTE" && (
+        <InvitationProgressPanel stationId={stationId} snapshot={snapshot} />
       )}
       {isPending ? (
         <SkeletonLoader label={t("analytics.loading")} count={3} />
@@ -526,7 +558,6 @@ export function StationAnalytics({
             {snapshot.categories.map((category) => (
               <CategoryLeaderboardCard
                 key={category.categoryId}
-                stationId={stationId}
                 category={category}
               />
             ))}
@@ -542,6 +573,11 @@ export function StationAnalytics({
             : t("analytics.noSnapshot")}
         </M3Banner>
       )}
+      <AuditDrawer
+        stationId={stationId}
+        open={auditOpen}
+        onClose={() => setAuditOpen(false)}
+      />
       {stationMode !== snapshot?.stationMode && snapshot && (
         <M3Banner variant="error">{t("errors.internal")}</M3Banner>
       )}

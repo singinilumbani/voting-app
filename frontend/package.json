@@ -17,6 +17,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,json,css}\" \"scripts/**/*.mjs\" \"*.{mjs,ts,json}\" docs/README.md docs/DEVELOPMENT.md docs/shared-sync.md docs/screens.md \"docs/implementation-log/*.md\"",
     "check:tokens": "node scripts/check-tokens.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
+    "check:roster-bundle": "node scripts/check-roster-bundle.mjs",
     "analyze": "node scripts/analyze.mjs",
     "check:budgets": "node scripts/check-budgets.mjs",
     "preinstall": "node scripts/require-pnpm.mjs"
@@ -25,6 +26,7 @@
     "@material-symbols/font-400": "^0.48.3",
     "@tanstack/react-query": "^5.107.1",
     "@thumbmarkjs/thumbmarkjs": "^1.12.0",
+    "exceljs": "^4.4.0",
     "next": "16.4.5",
     "qrcode.react": "^4.2.0",
     "react": "19.3.0",

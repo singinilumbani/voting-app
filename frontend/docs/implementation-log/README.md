@@ -3,6 +3,13 @@
 Frontend implementation entries are recorded here using the format
 `F<number>-<short-name>.md`, in feature order.
 
+## v4 sync
+
+- [SYNC-F1 — Copy and removals](./SYNC-F1-copy-and-removals.md)
+- [SYNC-F3 — Roster and dispatch](./SYNC-F3-roster-and-dispatch.md)
+- [SYNC-F4 — Voter flow](./SYNC-F4-voter-flow.md)
+- [SYNC-F5 — Analytics, E2E and cleanup](./SYNC-F5-analytics-e2e-cleanup.md)
+
 - [F0 — Reset and scaffold](./F0-reset-and-scaffold.md)
 - [F1 — Design system](./F1-design-system.md)
 - [F2 — Frontend infrastructure](./F2-infrastructure.md)

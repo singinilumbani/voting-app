@@ -1,0 +1,365 @@
+"use client";
+
+import { useMemo, useState, type ChangeEvent } from "react";
+import { M3Banner, M3Button, M3TextField } from "@/components/ui/primitives";
+import { useT } from "@/lib/i18n";
+import { stationsApi } from "@/lib/api/stations";
+import { ApiError } from "@/lib/api/client";
+import {
+  validateRosterRow,
+  type RosterRow,
+} from "@/lib/shared/roster";
+import { parseRosterFile, MAX_ROSTER_FILE_BYTES } from "@/lib/roster/spreadsheet";
+
+type ImportRow = RosterRow &
+  Readonly<{
+    id: string;
+    excluded: boolean;
+    serverErrors: readonly string[];
+  }>;
+
+type ChunkResult = Readonly<{
+  chunk: number;
+  stored: number;
+  rejected: number;
+}>;
+
+function duplicateRowIds(rows: readonly ImportRow[]): Set<string> {
+  const grouped = new Map<string, string[]>();
+  for (const row of rows) {
+    if (row.excluded) continue;
+    const email = validateRosterRow(row).row.email;
+    if (!email) continue;
+    const ids = grouped.get(email) ?? [];
+    ids.push(row.id);
+    grouped.set(email, ids);
+  }
+  return new Set(
+    [...grouped.values()].filter((ids) => ids.length > 1).flat(),
+  );
+}
+
+function rowErrors(
+  row: ImportRow,
+  duplicateIds: ReadonlySet<string>,
+): readonly string[] {
+  const result = validateRosterRow(row);
+  return [
+    ...result.errors,
+    ...(duplicateIds.has(row.id) ? ["DUPLICATE_EMAIL"] : []),
+    ...row.serverErrors,
+  ];
+}
+
+function validationMessageKey(reason: string): string {
+  if (reason === "DUPLICATE_EMAIL") return "roster.reasonDuplicate";
+  if (reason === "DUPLICATE_EXISTING") return "roster.reasonDuplicateExisting";
+  if (
+    reason === "MISSING_FIRST_NAME" ||
+    reason === "MISSING_LAST_NAME" ||
+    reason === "MISSING_EMAIL" ||
+    reason === "INVALID_EMAIL" ||
+    reason === "TOO_LONG"
+  ) {
+    return `roster.reason.${reason.toLowerCase()}`;
+  }
+  return "roster.reasonServerRejected";
+}
+
+export function RosterImportStep({
+  stationId,
+}: Readonly<{ stationId: string }>) {
+  const t = useT();
+  const [rows, setRows] = useState<ImportRow[]>([]);
+  const [chunkResults, setChunkResults] = useState<readonly ChunkResult[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [individual, setIndividual] = useState<RosterRow>({
+    firstName: "",
+    lastName: "",
+    email: "",
+  });
+  const duplicateIds = useMemo(() => duplicateRowIds(rows), [rows]);
+  const invalidCount = rows.filter(
+    (row) => !row.excluded && rowErrors(row, duplicateIds).length > 0,
+  ).length;
+  const validCount = rows.filter(
+    (row) => !row.excluded && rowErrors(row, duplicateIds).length === 0,
+  ).length;
+
+  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    if (file.size > MAX_ROSTER_FILE_BYTES) {
+      setError("errors.roster.file_too_large");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const parsed = await parseRosterFile(file);
+      setRows(
+        parsed.map((row, index) => ({
+          ...row,
+          id: `${file.name}-${index}`,
+          excluded: false,
+          serverErrors: [],
+        })),
+      );
+      setChunkResults([]);
+    } catch (failure) {
+      setError(
+        failure instanceof Error ? failure.message : "errors.roster.validation",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function updateRow(id: string, patch: Partial<RosterRow>) {
+    setRows((current) =>
+      current.map((row) =>
+        row.id === id ? { ...row, ...patch, serverErrors: [] } : row,
+      ),
+    );
+  }
+
+  async function importValid() {
+    const valid = rows
+      .filter((row) => !row.excluded && rowErrors(row, duplicateIds).length === 0)
+      .map((row) => ({
+        id: row.id,
+        payload: validateRosterRow(row).row,
+      }));
+    setBusy(true);
+    setError(null);
+    setChunkResults([]);
+    try {
+      for (let index = 0; index < valid.length; index += 500) {
+        const chunk = valid.slice(index, index + 500);
+        const response = await stationsApi.importRoster(
+          stationId,
+          chunk.map((row) => row.payload),
+        );
+        const rejected = new Map<string, readonly string[]>();
+        for (const invalid of response.invalid) {
+          const row = chunk[invalid.index];
+          if (!row) throw new Error("errors.roster.invalidImportResponse");
+          rejected.set(row.id, invalid.errors);
+        }
+        const chunkNumber = Math.floor(index / 500) + 1;
+        setChunkResults((current) => [
+          ...current,
+          {
+            chunk: chunkNumber,
+            stored: response.stored,
+            rejected: response.invalid.length,
+          },
+        ]);
+        const chunkIds = new Set(chunk.map((row) => row.id));
+        setRows((current) =>
+          current.flatMap((row) => {
+            if (!chunkIds.has(row.id)) return [row];
+            const serverErrors = rejected.get(row.id);
+            return serverErrors ? [{ ...row, serverErrors }] : [];
+          }),
+        );
+      }
+    } catch (failure) {
+      setError(
+        failure instanceof ApiError
+          ? failure.key
+          : failure instanceof Error &&
+              failure.message === "errors.roster.invalidImportResponse"
+            ? failure.message
+            : "errors.roster.createFailed",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addIndividual() {
+    const result = validateRosterRow(individual);
+    if (result.errors.length > 0) {
+      setError("errors.roster.validation");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await stationsApi.addRosterMember(stationId, result.row);
+      setIndividual({ firstName: "", lastName: "", email: "" });
+    } catch (failure) {
+      setError(
+        failure instanceof ApiError ? failure.key : "errors.roster.createFailed",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="roster-import">
+      {error && <M3Banner variant="error">{t(error)}</M3Banner>}
+      <label className="station-image-uploader__file">
+        <span>{t("roster.uploadFile")}</span>
+        <input
+          type="file"
+          accept=".xlsx,.csv"
+          aria-label={t("roster.uploadFile")}
+          onChange={(event) => void handleFile(event)}
+        />
+      </label>
+      <p aria-live="polite">
+        {t("roster.summary", {
+          valid: validCount,
+          invalid: invalidCount,
+          duplicates: duplicateIds.size,
+        })}
+      </p>
+      {rows.length > 0 && (
+        <div className="roster-table-wrap">
+          <table className="roster-table">
+            <caption>{t("roster.validationTable")}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t("roster.firstName")}</th>
+                <th scope="col">{t("roster.lastName")}</th>
+                <th scope="col">{t("roster.email")}</th>
+                <th scope="col">{t("roster.reason")}</th>
+                <th scope="col">{t("roster.exclude")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const errors = rowErrors(row, duplicateIds);
+                return (
+                  <tr
+                    key={row.id}
+                    className={errors.length > 0 ? "roster-row--invalid" : undefined}
+                  >
+                    <td>
+                      <input
+                        aria-label={t("roster.firstName")}
+                        aria-invalid={errors.some((reason) => reason.includes("FIRST_NAME"))}
+                        value={row.firstName}
+                        onChange={(event) =>
+                          updateRow(row.id, { firstName: event.currentTarget.value })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={t("roster.lastName")}
+                        aria-invalid={errors.some((reason) => reason.includes("LAST_NAME"))}
+                        value={row.lastName}
+                        onChange={(event) =>
+                          updateRow(row.id, { lastName: event.currentTarget.value })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={t("roster.email")}
+                        aria-invalid={errors.some((reason) => reason.includes("EMAIL"))}
+                        value={row.email}
+                        onChange={(event) =>
+                          updateRow(row.id, { email: event.currentTarget.value })
+                        }
+                      />
+                    </td>
+                    <td>
+                      {errors.map((reason) => t(validationMessageKey(reason))).join(", ")}
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={t("roster.excludeRow")}
+                        checked={row.excluded}
+                        onChange={(event) => {
+                          const excluded = event.currentTarget.checked;
+                          setRows((current) =>
+                            current.map((item) =>
+                              item.id === row.id
+                                ? { ...item, excluded }
+                                : item,
+                            ),
+                          );
+                        }}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <M3Button
+        type="button"
+        loading={busy}
+        disabled={validCount === 0 || busy}
+        onClick={() => void importValid()}
+      >
+        {t("roster.importValid")}
+      </M3Button>
+      {chunkResults.length > 0 && (
+        <ul aria-live="polite" aria-label={t("roster.importResults")}>
+          {chunkResults.map((result) => (
+            <li key={result.chunk}>{t("roster.chunkResult", result)}</li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="roster-add-member"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void addIndividual();
+        }}
+      >
+        <M3TextField
+          label={t("roster.firstName")}
+          value={individual.firstName}
+          onChange={(event) => {
+            const firstName = event.currentTarget.value;
+            setIndividual((current) => ({
+              ...current,
+              firstName,
+            }));
+          }}
+          required
+        />
+        <M3TextField
+          label={t("roster.lastName")}
+          value={individual.lastName}
+          onChange={(event) => {
+            const lastName = event.currentTarget.value;
+            setIndividual((current) => ({
+              ...current,
+              lastName,
+            }));
+          }}
+          required
+        />
+        <M3TextField
+          label={t("roster.email")}
+          value={individual.email}
+          onChange={(event) => {
+            const email = event.currentTarget.value;
+            setIndividual((current) => ({
+              ...current,
+              email,
+            }));
+          }}
+          type="email"
+          required
+        />
+        <M3Button type="submit" loading={busy} disabled={busy}>
+          {t("roster.addIndividual")}
+        </M3Button>
+      </form>
+    </div>
+  );
+}

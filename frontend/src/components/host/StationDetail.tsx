@@ -4,11 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { z } from "zod";
 import {
   ConfirmDialog,
@@ -40,7 +36,12 @@ import { STATION_LIMITS } from "@/lib/shared/station-constants";
 import { CandidateEditorDialog } from "./CandidateEditorDialog";
 import { StationAnalytics } from "./StationAnalytics";
 import { HostShell, SessionGate } from "./HostPages";
+import { RosterTable } from "./RosterTable";
 import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
+import {
+  stationDetailTabIds,
+  type StationDetailTab,
+} from "@/lib/host/station-detail-tabs";
 
 const LazyQRCode = dynamic(
   () => import("qrcode.react").then((module) => module.QRCodeSVG),
@@ -59,14 +60,17 @@ function getServerAppOrigin(): string {
   return "";
 }
 
-const tabDefinitions = [
-  { id: "overview", labelKey: "station.detail.tabs.overview" },
-  { id: "candidates", labelKey: "station.detail.tabs.candidates" },
-  { id: "analytics", labelKey: "station.detail.tabs.analytics" },
-  { id: "settings", labelKey: "station.detail.tabs.settings" },
-] as const;
-
-export type StationDetailTab = (typeof tabDefinitions)[number]["id"];
+const tabLabelKeys: Record<StationDetailTab, string> = {
+  overview: "station.detail.tabs.overview",
+  candidates: "station.detail.tabs.candidates",
+  roster: "station.detail.tabs.roster",
+  analytics: "station.detail.tabs.analytics",
+  settings: "station.detail.tabs.settings",
+};
+const tabDefinitions = stationDetailTabIds.map((id) => ({
+  id,
+  labelKey: tabLabelKeys[id],
+}));
 
 const statusKey: Record<string, string> = {
   DRAFT: "status.station.draft",
@@ -80,15 +84,8 @@ const statusKey: Record<string, string> = {
 const hostActivityKeys: Record<string, string> = {
   CANDIDATE_ADDED: "station.detail.activityEvents.CANDIDATE_ADDED",
   CANDIDATE_EDITED: "station.detail.activityEvents.CANDIDATE_EDITED",
-  REGISTRATION_EXTENDED: "station.detail.activityEvents.REGISTRATION_EXTENDED",
-  VOTER_CAP_INCREASED: "station.detail.activityEvents.VOTER_CAP_INCREASED",
   VOTING_STARTED: "station.detail.activityEvents.VOTING_STARTED",
   STATION_CANCELLED: "station.detail.activityEvents.STATION_CANCELLED",
-  VOTER_APPROVED: "station.detail.activityEvents.VOTER_APPROVED",
-  VOTER_REJECTED: "station.detail.activityEvents.VOTER_REJECTED",
-  VOTER_REVOKED: "station.detail.activityEvents.VOTER_REVOKED",
-  TOKEN_REISSUED: "station.detail.activityEvents.TOKEN_REISSUED",
-  PHONE_BLOCKED: "station.detail.activityEvents.PHONE_BLOCKED",
 };
 
 const startVotingSchema = z.object({
@@ -153,12 +150,16 @@ function entryTimestamp(entry: Record<string, unknown>): string | null {
 function RouteTabs({
   stationId,
   activeTab,
+  stationMode,
 }: Readonly<{
   stationId: string;
   activeTab: StationDetailTab;
+  stationMode: StationDto["mode"];
 }>) {
   const t = useT();
-  const visibleTabs = tabDefinitions;
+  const visibleTabs = tabDefinitions.filter(
+    (tab) => tab.id !== "roster" || stationMode === "CLOSED_VOTE",
+  );
   return (
     <Tabs
       className="station-detail__tabs"
@@ -370,9 +371,7 @@ function CandidatesTab({
     setCandidate(selected);
     setName(selected?.name ?? "");
     setStagingPublicId(
-      selected?.cloudinaryPublicId ??
-        selected?.cloudinary_public_id ??
-        null,
+      selected?.cloudinaryPublicId ?? selected?.cloudinary_public_id ?? null,
     );
     setError(null);
   }
@@ -575,9 +574,7 @@ function SettingsTab({
   const [allowAbstain, setAllowAbstain] = useState(
     station.allowAbstain ?? false,
   );
-  const canCancel = ![
-    "CLOSED", "ARCHIVED", "CANCELLED",
-  ].includes(status);
+  const canCancel = !["CLOSED", "ARCHIVED", "CANCELLED"].includes(status);
 
   return (
     <div className="station-detail__settings">
@@ -700,9 +697,7 @@ export function StationDetail({
     setStartsAt(
       station.voteStartsAt
         ? dateTimeInput(new Date(station.voteStartsAt))
-        : dateTimeInput(
-            station.regEndsAt ? new Date(station.regEndsAt) : new Date(),
-          ),
+        : dateTimeInput(new Date()),
     );
     setDurationMinutes(
       String(
@@ -729,9 +724,7 @@ export function StationDetail({
     let startsAtIso: string | undefined;
     if (parsed.data.startMode === "SCHEDULED") {
       const scheduledTime = new Date(parsed.data.startsAt);
-      const minTime = station?.regEndsAt
-        ? Date.parse(station.regEndsAt)
-        : Date.now();
+      const minTime = Date.now();
       const maxTime =
         minTime + STATION_LIMITS.voting.maximumScheduledDays * 86_400_000;
       if (
@@ -801,7 +794,7 @@ export function StationDetail({
     try {
       let updated = station;
       const status = normalizedStatus(station);
-      const hasOpenedRegistration = status !== "DRAFT";
+      const isDraft = status === "DRAFT";
       const hasStartedVoting = ["OPEN", "CLOSED", "ARCHIVED"].includes(status);
       const changes: {
         resultsVisibility?: "IMMEDIATE" | "CONCEALED";
@@ -813,10 +806,7 @@ export function StationDetail({
       ) {
         changes.resultsVisibility = parsed.data.resultsVisibility;
       }
-      if (
-        !hasOpenedRegistration &&
-        parsed.data.allowAbstain !== station.allowAbstain
-      ) {
+      if (isDraft && parsed.data.allowAbstain !== station.allowAbstain) {
         changes.allowAbstain = parsed.data.allowAbstain;
       }
       if (Object.keys(changes).length > 0) {
@@ -889,15 +879,15 @@ export function StationDetail({
       : ["OPEN", "CLOSED", "ARCHIVED"].includes(status)
         ? "station.detail.primary.viewResults"
         : "station.detail.primary.backToStations";
-  const scheduledMin = station.regEndsAt
-    ? dateTimeInput(new Date(station.regEndsAt))
-    : dateTimeInput(new Date(now ?? 0));
-  const scheduledMax = dateTimeInput(
-    new Date(
-      (station.regEndsAt ? Date.parse(station.regEndsAt) : (now ?? 0)) +
-        STATION_LIMITS.voting.maximumScheduledDays * 86_400_000,
-    ),
-  );
+  const scheduledMin = now === null ? undefined : dateTimeInput(new Date(now));
+  const scheduledMax =
+    now === null
+      ? undefined
+      : dateTimeInput(
+          new Date(
+            now + STATION_LIMITS.voting.maximumScheduledDays * 86_400_000,
+          ),
+        );
 
   return (
     <main className="host-page station-detail">
@@ -908,10 +898,7 @@ export function StationDetail({
             <StatusBadge status={statusTone(status)}>
               {t(statusKey[status] ?? "status.station.unknown")}
             </StatusBadge>
-            <M3Button
-              type="button"
-              onClick={primaryAction}
-            >
+            <M3Button type="button" onClick={primaryAction}>
               {t(primaryLabel)}
             </M3Button>
           </div>
@@ -922,6 +909,7 @@ export function StationDetail({
       <RouteTabs
         stationId={stationId}
         activeTab={activeTab}
+        stationMode={station.mode}
       />
       {activeTab === "overview" && <OverviewTab station={station} />}
       {activeTab === "candidates" && (
@@ -929,6 +917,9 @@ export function StationDetail({
           station={station}
           onChange={(updated) => replaceStation(updated)}
         />
+      )}
+      {activeTab === "roster" && station.mode === "CLOSED_VOTE" && (
+        <RosterTable stationId={stationId} stationStatus={status} />
       )}
       {activeTab === "analytics" && (
         <StationAnalytics
@@ -996,6 +987,11 @@ export function StationDetail({
         }
       >
         <p>{t("station.detail.startVotingDescription")}</p>
+        {pendingStart && (
+          <M3Banner variant="warning">
+            {t("dispatch.unsentConfirmation", { count: pendingStart.count })}
+          </M3Banner>
+        )}
         {error && <p role="alert">{t(error)}</p>}
         <form
           id="station-start-voting-form"
@@ -1009,7 +1005,7 @@ export function StationDetail({
                 type="radio"
                 name="station-start-mode"
                 checked={startMode === "NOW"}
-                disabled={pendingStart !== null}
+                disabled={pendingStart !== null || now === null}
                 onChange={() => setStartMode("NOW")}
               />
               {t("station.detail.openNow")}
@@ -1031,7 +1027,7 @@ export function StationDetail({
               value={startsAt}
               min={scheduledMin}
               max={scheduledMax}
-              disabled={pendingStart !== null}
+              disabled={pendingStart !== null || now === null}
               onChange={(event) => setStartsAt(event.currentTarget.value)}
             />
           )}
@@ -1080,8 +1076,4 @@ export function StationDetailRoute({
       </HostShell>
     </SessionGate>
   );
-}
-
-export function isStationDetailTab(value: string): value is StationDetailTab {
-  return tabDefinitions.some((tab) => tab.id === value);
 }

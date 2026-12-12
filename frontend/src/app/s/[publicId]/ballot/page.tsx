@@ -1,20 +1,19 @@
 "use client";
 
-import { use } from "react";
-import { usePublicStation } from "@/components/voter/PublicStationContext";
-import { useDeviceId } from "@/lib/voter/use-device-id";
-import { useFingerprint } from "@/lib/voter/use-fingerprint";
-import { BallotExperience } from "@/components/voter/BallotExperience";
+import { use, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { usePublicStation } from "@/components/voter/PublicStationContext";
+import { OpenModeBallot } from "@/components/voter/OpenModeBallot";
+import { VoterStatusCard } from "@/components/voter/VoterStatusCard";
+import { M3Card, SkeletonLoader } from "@/components/ui/primitives";
+import { useT } from "@/lib/i18n";
 
 export default function PublicPollBallotPage({
   params,
 }: Readonly<{ params: Promise<{ publicId: string }> }>) {
+  const t = useT();
   const station = usePublicStation();
   const { publicId } = use(params);
-  const deviceId = useDeviceId(publicId);
-  const fingerprint = useFingerprint();
   const router = useRouter();
 
   useEffect(() => {
@@ -23,24 +22,19 @@ export default function PublicPollBallotPage({
     }
   }, [publicId, router, station]);
 
-  if (station?.mode !== "PUBLIC_POLL") return null;
-  const ballot = (station.categories ?? []).map((category) => ({
-    id: category.id,
-    title: category.title,
-    candidates: (category.candidates ?? []).map((candidate) => ({
-      id: candidate.id,
-      name: candidate.name,
-      imageUrl: candidate.imageUrl ?? candidate.picture ?? null,
-    })),
-  }));
+  if (!station) {
+    return (
+      <main className="voter-page">
+        <M3Card className="voter-page__card">
+          <SkeletonLoader label={t("voter.vote.loading")} count={2} />
+        </M3Card>
+      </main>
+    );
+  }
+  if (station.status.toUpperCase() !== "OPEN") {
+    return <VoterStatusCard publicId={publicId} station={station} />;
+  }
+  if (station.mode === "CLOSED_VOTE") return null;
 
-  return (
-    <BallotExperience
-      publicId={publicId}
-      station={station}
-      ballot={ballot}
-      deviceId={deviceId}
-      fingerprint={fingerprint}
-    />
-  );
+  return <OpenModeBallot publicId={publicId} station={station} />;
 }

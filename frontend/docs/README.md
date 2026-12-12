@@ -3,7 +3,7 @@
 - [Development setup](./DEVELOPMENT.md) — prerequisites, commands, environment, and backend connection.
 - [Screens inventory](./screens.md) — routes and screens tracked for the frontend.
 - [Project specification](./project-specification.md) — product requirements.
-- [API reference](./reference/api.md) — documented backend endpoints.
+- [API reference](./api-reference.md) — refreshed v4 backend endpoints.
 - [Reference materials](./reference/) — design and implementation references.
 - [Designs](./designs/) — design materials.
 - [Build prompts](./build-prompts/) — implementation prompts.

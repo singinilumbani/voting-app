@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
-import {
-  isStationDetailTab,
-  StationDetailRoute,
-} from "@/components/host/StationDetail";
+import { StationDetailRoute } from "@/components/host/StationDetail";
+import { isStationDetailTab } from "@/lib/host/station-detail-tabs";
+
+export const instant = false;
 
 type StationDetailTabPageProps = Readonly<{
   params: Promise<{ id: string; tab: string }>;

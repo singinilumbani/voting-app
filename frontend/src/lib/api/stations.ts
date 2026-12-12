@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiFetch } from "./client";
+import { apiFetch, apiFetchText } from "./client";
 import {
   candidateResponseSchema,
   activityLogResponseSchema,
@@ -10,6 +10,12 @@ import {
   stationListSchema,
   stationResponseSchema,
   uploadSignatureSchema,
+  rosterResponseSchema,
+  rosterImportResponseSchema,
+  rosterMemberResponseSchema,
+  invitationStatusSchema,
+  dispatchResponseSchema,
+  resendResponseSchema,
   type StationDto,
 } from "./schemas";
 import { STATION_LIMITS } from "@/lib/shared/station-constants";
@@ -213,6 +219,113 @@ export const stationsApi = {
       `/api/v1/host/stations/${encodeURIComponent(id)}/logo`,
       stationResponseSchema,
       { method: "PUT", body },
+    );
+  },
+  roster(
+    stationId: string,
+    query: {
+      search?: string;
+      dispatchStatus?: "NOT_SENT" | "QUEUED" | "SENT" | "FAILED";
+      hasVoted?: boolean;
+      page?: number;
+      pageSize?: number;
+    } = {},
+  ) {
+    const id = idSchema.parse(stationId);
+    const params = new URLSearchParams();
+    if (query.search) params.set("search", query.search);
+    if (query.dispatchStatus) params.set("dispatchStatus", query.dispatchStatus);
+    if (query.hasVoted !== undefined)
+      params.set("hasVoted", String(query.hasVoted));
+    if (query.page) params.set("page", String(query.page));
+    if (query.pageSize) params.set("pageSize", String(query.pageSize));
+    const suffix = params.size > 0 ? `?${params.toString()}` : "";
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/roster${suffix}`,
+      rosterResponseSchema,
+    );
+  },
+  importRoster(stationId: string, rows: readonly { firstName: string; lastName: string; email: string }[]) {
+    const id = idSchema.parse(stationId);
+    const body = z
+      .object({
+        rows: z
+          .array(
+            z.object({
+              firstName: z.string(),
+              lastName: z.string(),
+              email: z.string(),
+            }),
+          )
+          .max(500),
+      })
+      .parse({ rows });
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/roster/import`,
+      rosterImportResponseSchema,
+      { method: "POST", body },
+    );
+  },
+  addRosterMember(stationId: string, member: { firstName: string; lastName: string; email: string }) {
+    const id = idSchema.parse(stationId);
+    const body = z
+      .object({ firstName: z.string(), lastName: z.string(), email: z.string() })
+      .parse(member);
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/roster/members`,
+      rosterMemberResponseSchema,
+      { method: "POST", body },
+    );
+  },
+  updateRosterMember(stationId: string, memberId: string, member: { firstName: string; lastName: string; email: string }) {
+    const id = idSchema.parse(stationId);
+    const idValue = idSchema.parse(memberId);
+    const body = z
+      .object({ firstName: z.string(), lastName: z.string(), email: z.string() })
+      .parse(member);
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/roster/members/${encodeURIComponent(idValue)}`,
+      rosterMemberResponseSchema,
+      { method: "PATCH", body },
+    );
+  },
+  deleteRosterMember(stationId: string, memberId: string) {
+    const id = idSchema.parse(stationId);
+    const member = idSchema.parse(memberId);
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/roster/members/${encodeURIComponent(member)}`,
+      z.undefined(),
+      { method: "DELETE" },
+    );
+  },
+  exportRosterCsv(stationId: string) {
+    const id = idSchema.parse(stationId);
+    return apiFetchText(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/roster/export.csv`,
+    );
+  },
+  dispatchInvitations(stationId: string) {
+    const id = idSchema.parse(stationId);
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/invitations/dispatch`,
+      dispatchResponseSchema,
+      { method: "POST" },
+    );
+  },
+  resendInvitation(stationId: string, memberId: string) {
+    const id = idSchema.parse(stationId);
+    const member = idSchema.parse(memberId);
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/roster/members/${encodeURIComponent(member)}/resend`,
+      resendResponseSchema,
+      { method: "POST" },
+    );
+  },
+  invitationStatus(stationId: string) {
+    const id = idSchema.parse(stationId);
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}/invitations/status`,
+      invitationStatusSchema,
     );
   },
   startVoting(stationId: string, confirm = false) {

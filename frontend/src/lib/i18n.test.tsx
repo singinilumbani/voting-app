@@ -11,8 +11,8 @@ describe("translation helpers", () => {
 
   it("selects plural forms with Intl.PluralRules", () => {
     const t = getT();
-    expect(t("translationExamples.voterCount", { count: 1 })).toBe("1 voter");
-    expect(t("translationExamples.voterCount", { count: 3 })).toBe("3 voters");
+    expect(t("translationExamples.itemCount", { count: 1 })).toBe("1 item");
+    expect(t("translationExamples.itemCount", { count: 3 })).toBe("3 items");
   });
 
   it("warns and returns the key for missing translations in development", () => {

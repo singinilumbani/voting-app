@@ -15,10 +15,13 @@ const selectionsSchema = z.array(
 const publicIdSchema = z.string().min(1);
 
 export const votingApi = {
-  enterBallot(publicId: string, input: { token: string }) {
+  enterBallot(publicId: string, input: { email: string; token: string }) {
     const id = publicIdSchema.parse(publicId);
     const body = z
-      .object({ token: z.string().min(1) })
+      .object({
+        email: z.string().trim().email().max(254),
+        token: z.string().min(1),
+      })
       .parse(input);
     return apiFetch(
       `/api/v1/public/stations/${encodeURIComponent(id)}/vote/enter`,

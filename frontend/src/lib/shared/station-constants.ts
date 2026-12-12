@@ -5,15 +5,6 @@ export const STATION_LIMITS = {
   candidatesPerCategory: {
     minimum: 2,
   },
-  registration: {
-    minimumVoters: 2,
-    defaultVoters: 500,
-    maximumVoters: 50_000,
-    recommendedVoters: 2_500,
-    minimumDurationHours: 1,
-    defaultDurationHours: 12,
-    maximumDurationHours: 24,
-  },
   voting: {
     minimumDurationMinutes: 15,
     defaultDurationMinutes: 720,

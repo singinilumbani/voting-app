@@ -14,8 +14,8 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local URL printed by Next.js. The home route is currently a blank
-placeholder.
+Open the local URL printed by Next.js. The landing page introduces the
+platform for university societies, churches, SACCOs, award hosts and SMEs.
 
 ## Checks
 
@@ -24,6 +24,9 @@ pnpm typecheck
 pnpm lint
 pnpm test
 pnpm build
+pnpm check:tokens
+pnpm check:i18n
+pnpm check:roster-bundle
 ```
 
 `pnpm test:watch` runs Vitest interactively. `pnpm format` formats application,
@@ -35,7 +38,7 @@ E2E tests use Playwright against a frontend and backend that you start yourself.
 They never start or reset the backend and never run as part of `pnpm test`.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
 pnpm test:e2e
 ```
@@ -52,17 +55,18 @@ By default the Playwright config starts the frontend only when
 starts or resets the backend.
 
 The test projects use a Pixel 7 mobile viewport and Desktop Chrome. Test data
-uses unique usernames, station names and phone numbers. Playwright creates data
-but deliberately does not delete it.
+uses unique usernames and station names. Playwright creates data but
+deliberately does not delete it.
 
 If `/api/v1/health` is not reachable at `PLAYWRIGHT_API_BASE`, all E2E specs
-skip with a clear backend-not-reachable message. Common failures:
+skip with a clear backend-not-reachable message. The Restricted
+roster-to-ballot browser journey remains skipped until the backend integration
+pack provides its development-only test email outbox; API-level integration
+coverage is expected from that pack. Common setup issues:
 
 - Frontend or API origin is wrong.
 - Credentialed CORS is missing `PLAYWRIGHT_APP_URL`.
 - The backend requires email verification or Cloudinary configuration.
-- A Closed Vote registration window is still open; no documented close/advance
-  endpoint is available in the API reference.
 - Playwright Chromium is not installed. Run
   `pnpm exec playwright install chromium`.
 
@@ -104,10 +108,15 @@ handlers through the Node MSW server.
 ## Running against the backend
 
 Start the backend using its own development instructions, then set
-Set `API_PROXY_TARGET` when using proxy mode, or set `NEXT_PUBLIC_API_URL` and
+`API_PROXY_TARGET` when using proxy mode, or set `NEXT_PUBLIC_API_URL` and
 `NEXT_PUBLIC_API_MODE=direct` for direct mode, then restart the frontend. The
 documented health endpoint is `/api/v1/health` (see
-[the API reference](./reference/api.md)).
+[the refreshed API reference](./api-reference.md)).
+
+The spreadsheet parser is loaded only when the Restricted roster import step
+is used. After a production build, `pnpm check:roster-bundle` verifies that
+ExcelJS is absent from every route's first-load JavaScript and reports the
+wizard routes' bundle sizes.
 
 Server components can use `serverApiFetch` from `src/lib/api/server.ts`; it
 forwards the incoming request's `Cookie` header. The API proxy target is read

@@ -13,7 +13,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("next/image", () => ({
-  default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt || "Candidate"} />,
+  default: ({ alt, src }: { alt: string; src: string }) => (
+    <span role="img" aria-label={alt || "Candidate"} data-src={src} />
+  ),
 }));
 
 const station = {
@@ -21,8 +23,6 @@ const station = {
   name: "Community election",
   mode: "CLOSED_VOTE" as const,
   status: "OPEN",
-  regStartsAt: null,
-  regEndsAt: null,
   voteStartsAt: "2026-11-24T20:00:00.000Z",
   voteEndsAt: "2026-11-24T22:00:00.000Z",
   allowAbstain: true,
@@ -34,15 +34,15 @@ const ballot = [
     id: "chair",
     title: "Chairperson",
     candidates: [
-      { id: "candidate-a", name: "Candidate A", imageUrl: null },
-      { id: "candidate-b", name: "Candidate B", imageUrl: null },
+      { id: "candidate-a", name: "Candidate A", imagePublicId: null },
+      { id: "candidate-b", name: "Candidate B", imagePublicId: null },
     ],
   },
   {
     id: "secretary",
     title: "Secretary",
     candidates: [
-      { id: "candidate-c", name: "Candidate C", imageUrl: null },
+      { id: "candidate-c", name: "Candidate C", imagePublicId: null },
     ],
   },
 ];
@@ -52,6 +52,7 @@ afterEach(() => {
   window.sessionStorage.clear();
   push.mockReset();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("BallotExperience", () => {
@@ -103,6 +104,47 @@ describe("BallotExperience", () => {
     expect(
       screen.getByRole("progressbar", { name: "1 of 2 positions selected" }),
     ).toBeVisible();
+  });
+
+  it("uses named Cloudinary transforms and overlays the selected marker", () => {
+    vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "demo");
+    const imageBallot = [
+      {
+        ...ballot[0]!,
+        candidates: [
+          {
+            id: "candidate-a",
+            name: "Candidate A",
+            imagePublicId: "dev/elections/host/station/candidates/candidate-a",
+          },
+        ],
+      },
+    ];
+    render(
+      <BallotExperience
+        publicId="station-one"
+        station={station}
+        ballot={imageBallot}
+        ballotSession="session"
+        expiresAt="2099-11-24T22:00:00.000Z"
+      />,
+    );
+
+    const image = screen.getByRole("img", { name: "Candidate" });
+    expect(image).toHaveAttribute(
+      "data-src",
+      "https://res.cloudinary.com/demo/image/upload/ballot_card_thumb/dev/elections/host/station/candidates/candidate-a",
+    );
+    const imageContainer = image.parentElement;
+    expect(imageContainer?.getAttribute("style")).toContain(
+      "ballot_card_placeholder",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Candidate A/ }));
+    expect(
+      screen.getByRole("button", { name: /Candidate A/ }).querySelector(
+        ".voter-candidate__check",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("opens review, supports edit, and clears the draft after submission", async () => {

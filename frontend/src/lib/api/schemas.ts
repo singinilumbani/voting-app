@@ -47,8 +47,6 @@ export const stationSchema = z
     description: z.string().nullable().optional(),
     mode: z.enum(["PUBLIC_POLL", "CLOSED_VOTE"]),
     status: z.string(),
-    regStartsAt: z.string().nullable().optional(),
-    regEndsAt: z.string().nullable().optional(),
     voteStartsAt: z.string().nullable().optional(),
     voteEndsAt: z.string().nullable().optional(),
     allowAbstain: z.boolean().optional(),
@@ -77,8 +75,6 @@ export const publicStationResponseSchema = z.object({
       name: z.string(),
       mode: z.enum(["PUBLIC_POLL", "CLOSED_VOTE"]),
       status: z.string(),
-      regStartsAt: z.string().nullable(),
-      regEndsAt: z.string().nullable(),
       voteStartsAt: z.string().nullable(),
       voteEndsAt: z.string().nullable(),
       allowAbstain: z.boolean(),
@@ -96,8 +92,15 @@ export const analyticsSnapshotSchema = z
     status: z.string(),
     state: z.enum(["WAITING", "LIVE", "FINAL"]),
     ballotsCast: z.number().int().nonnegative(),
-    approvedVoters: z.number().int().nonnegative().nullable(),
-    turnoutPercent: z.number().nonnegative().nullable(),
+    rosterSize: z.number().int().nonnegative().optional(),
+    invitationCounts: z
+      .object({
+        sent: z.number().int().nonnegative(),
+        queued: z.number().int().nonnegative(),
+        failed: z.number().int().nonnegative(),
+        notSent: z.number().int().nonnegative(),
+      })
+      .optional(),
     possibleDuplicates: z.number().int().nonnegative(),
     timeRemainingSeconds: z.number().int().nonnegative().nullable(),
     categories: z.array(
@@ -121,7 +124,14 @@ export const analyticsSnapshotSchema = z
     abstentions: z.number().int().nonnegative(),
     lastUpdated: z.string().datetime(),
   })
-  .passthrough();
+  .passthrough()
+  .refine(
+    (snapshot) =>
+      snapshot.stationMode !== "CLOSED_VOTE" ||
+      (snapshot.rosterSize !== undefined &&
+        snapshot.invitationCounts !== undefined),
+    "Restricted analytics require roster and invitation counts.",
+  );
 
 export const analyticsAuditSchema = z.object({
   events: z.array(
@@ -148,7 +158,9 @@ export const ballotEntrySchema = z.object({
         z.object({
           id: z.string(),
           name: z.string(),
-          imageUrl: z.string().url().nullable(),
+          imageUrl: z.string().nullable().optional(),
+          cloudinaryPublicId: z.string().nullable().optional(),
+          cloudinary_public_id: z.string().nullable().optional(),
         }),
       ),
     }),
@@ -174,6 +186,60 @@ export const launchStationResponseSchema = z.object({
   publicId: z.string(),
   shareLink: z.string().url(),
   warningKey: z.string().optional(),
+});
+export const rosterMemberSchema = z.object({
+  id: z.string(),
+  firstName: z.string(),
+  lastName: z.string(),
+  email: z.string(),
+  dispatchStatus: z.enum(["NOT_SENT", "QUEUED", "SENT", "FAILED"]),
+  dispatchAttempts: z.number().int().nonnegative().optional(),
+  lastDispatchError: z.string().nullable().optional(),
+  hasVoted: z.boolean(),
+});
+export const rosterResponseSchema = z.object({
+  members: z.array(rosterMemberSchema),
+  counts: z.object({
+    total: z.number().int().nonnegative(),
+    notSent: z.number().int().nonnegative(),
+    queued: z.number().int().nonnegative(),
+    sent: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+  }),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+});
+export const rosterImportResponseSchema = z.object({
+  stored: z.number().int().nonnegative(),
+  invalid: z.array(
+    z.object({
+      index: z.number().int().nonnegative(),
+      errors: z.array(z.string()),
+    }),
+  ),
+});
+export const rosterMemberResponseSchema = z.object({
+  member: rosterMemberSchema,
+});
+export const invitationStatusSchema = z.object({
+  notSent: z.number().int().nonnegative(),
+  queued: z.number().int().nonnegative(),
+  sent: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  queuePending: z.boolean(),
+  estimatedDailyCapacity: z.number().int().nonnegative(),
+});
+export const dispatchResponseSchema = z.object({
+  notSent: z.number().int().nonnegative(),
+  queued: z.number().int().nonnegative(),
+  sent: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  queuePending: z.boolean().optional(),
+});
+export const resendResponseSchema = z.object({
+  memberId: z.string(),
+  status: z.literal("QUEUED"),
 });
 export const uploadSignatureSchema = z.object({
   cloudName: z.string().min(1),
@@ -223,9 +289,10 @@ export const voteResultsSchema = z.array(
     results: z.array(
       z.object({
         candidateId: z.string(),
-        count: z.number(),
+        count: z.number().int().nonnegative(),
       }),
     ),
+    abstentions: z.number().int().nonnegative().optional(),
   }),
 );
 

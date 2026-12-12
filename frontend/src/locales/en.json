@@ -6,6 +6,9 @@
   "common": {
     "back": "Back",
     "next": "Next",
+    "previous": "Previous",
+    "yes": "Yes",
+    "no": "No",
     "save": "Save",
     "edit": "Edit",
     "delete": "Delete",
@@ -136,14 +139,14 @@
     "dashboard": "Back to dashboard",
     "progress": "Polling station setup progress",
     "savedAsDraft": "Saved as draft",
-    "name": "Station name",
+    "name": "Group name",
     "description": "Description",
     "mode": {
       "title": "Voting mode",
       "public": "Open (Mode B)",
       "publicDescription": "Anyone with the public link can vote. No voter roster or sign-in email is required.",
       "closed": "Restricted (Mode A)",
-      "closedDescription": "Only roster members approved for the station can vote with their dispatched token."
+      "closedDescription": "Only members on the station roster can vote with the one-use token sent by email."
     },
     "resultsVisibility": "Results visibility",
     "results": {
@@ -151,10 +154,8 @@
       "concealed": "Concealed until voting ends"
     },
     "allowAbstain": "Allow voters to abstain",
-    "rosterPending": "Restricted member roster management is temporarily unavailable and will be added in a later sync.",
-    "registrationRemoved": "Registration configuration has been removed.",
-    "categoryName": "Position or category name",
-    "addCategory": "Add position",
+    "categoryName": "Category name",
+    "addCategory": "Add category",
     "moveCategoryUp": "Move {name} up",
     "moveCategoryDown": "Move {name} down",
     "needsMoreCandidates": "Add at least two candidates",
@@ -173,14 +174,13 @@
     "uploadFailureTitle": "Image upload failed",
     "uploadFailureDescription": "The image could not be uploaded. Try again.",
     "retryUpload": "Retry Upload",
-    "largeVoterListNotice": "Lists above 2,500 voters may be slow on the free beta infrastructure.",
     "votingStart": "Voting window start",
     "openNow": "Open now",
     "scheduleStart": "Schedule a start",
     "scheduledStart": "Scheduled start date and time",
     "votingDuration": "Voting duration in minutes",
     "reviewTitle": "Review polling station",
-    "positionCount": "Positions",
+    "categoryCount": "Categories",
     "hoursValue": {
       "one": "{count} hour",
       "other": "{count} hours"
@@ -214,10 +214,6 @@
     "removeCandidateDescription": "This candidate will be removed from the draft polling station.",
     "uploadingLabel": "Upload progress",
     "keyDate": "Key date",
-    "registeredCount": {
-      "one": "{count} voter registered",
-      "other": "{count} voters registered"
-    },
     "ballotsCast": {
       "one": "{count} ballot cast",
       "other": "{count} ballots cast"
@@ -232,20 +228,32 @@
     "filterBy": "Filter polling stations",
     "filters": {
       "all": "All",
-      "active": "Active",
-      "scheduled": "Scheduled",
-      "past": "Past"
+      "draft": "DRAFT",
+      "open": "OPEN",
+      "closed": "CLOSED",
+      "archived": "ARCHIVED",
+      "cancelled": "CANCELLED"
     },
+    "rosterSize": {
+      "one": "{count} roster member",
+      "other": "{count} roster members"
+    },
+    "invitationsSent": {
+      "one": "{count} invitation sent",
+      "other": "{count} invitations sent"
+    },
+    "metricsLoading": "Loading station metrics.",
+    "metricsUnavailable": "Station metrics are not available right now.",
     "search": "Search polling stations",
     "noFilteredResults": "No matching polling stations",
     "noFilteredResultsDescription": "Try a different filter or search term.",
     "validation": {
-      "name": "Enter a station name.",
-      "categoryName": "Enter a position name.",
+      "name": "Enter a group name.",
+      "categoryName": "Enter a category name.",
       "candidateName": "Enter a candidate name.",
-      "minimumCategories": "Add at least one position to continue.",
-      "minimumCandidates": "Add at least two candidates to every position to continue.",
-      "scheduledStart": "Choose a scheduled start after registration closes and within seven days."
+      "minimumCategories": "Add at least one category to continue.",
+      "minimumCandidates": "Add at least two candidates to every category to continue.",
+      "scheduledStart": "Choose a scheduled start within the next seven days."
     },
     "draft": {
       "invalid": "The saved draft could not be read. Start again or continue with the station on the server.",
@@ -257,9 +265,9 @@
       "processing_failed": "The image could not be prepared. Choose another image."
     },
     "steps": {
-      "basics": "Station Basics",
-      "positions": "Positions",
-      "nominees": "Nominees",
+      "basics": "Group details",
+      "categories": "Categories",
+      "candidates": "Candidates",
       "setup": "Setup",
       "roster": "Roster",
       "voting": "Voting Window"
@@ -268,6 +276,7 @@
       "tabs": {
         "overview": "Overview",
         "candidates": "Candidates",
+        "roster": "Roster",
         "analytics": "Analytics",
         "settings": "Settings"
       },
@@ -371,7 +380,7 @@
     "finalResults": "Final results",
     "noSnapshot": "Analytics are not available right now.",
     "turnoutTitle": "Turnout",
-    "turnoutFraction": "{ballots} ballots from {approved} approved voters",
+    "turnoutFraction": "{ballots} ballots from {roster} roster members",
     "ballotsTitle": "Ballots cast",
     "ballotsCastLabel": "Ballots cast",
     "possibleDuplicates": {
@@ -390,7 +399,9 @@
     "tie": "Tie",
     "noResults": "No votes have been recorded yet.",
     "noCategories": "No categories are available.",
-    "viewAuditFor": "View check-in activity for {category}",
+    "viewStationAudit": "View station-wide check-in activity",
+    "invitationsTitle": "Invitation progress",
+    "viewRoster": "View roster",
     "auditTitle": "Check-in activity",
     "auditStationWide": "These are station-wide check-ins and are not linked to candidate or ballot data.",
     "closeAudit": "Close activity",
@@ -492,6 +503,23 @@
       "tier_downgrade_confirmation_required": "Type DELETE to confirm this account change.",
       "verification_token_invalid": "The verification link is invalid or expired."
     },
+    "roster": {
+      "locked": "The roster is locked.",
+      "file_too_large": "The roster file is larger than 2 MB.",
+      "unsupported_file": "Choose a CSV or XLSX roster file.",
+      "validation": "Correct the highlighted roster rows.",
+      "createFailed": "The roster member could not be saved.",
+      "notConfigured": "Roster management is temporarily unavailable.",
+      "memberNotFound": "The roster member could not be found.",
+      "duplicateExisting": "This email is already in the roster.",
+      "invalidImportResponse": "The import response could not be matched to the uploaded rows."
+    },
+    "dispatch": {
+      "closed": "Invitations cannot be dispatched after the station closes.",
+      "notConfigured": "Invitation dispatch is temporarily unavailable.",
+      "memberNotFound": "The invitation member could not be found.",
+      "tokenGenerationFailed": "The voting invitation could not be created."
+    },
     "request": {
       "body_invalid": "The request body is invalid.",
       "body_too_large": "The request is too large.",
@@ -517,8 +545,10 @@
     },
     "vote": {
       "already_voted": "A ballot has already been submitted.",
+      "alreadyVoted": "This voter has already submitted a ballot.",
       "duplicate_device": "This device has already submitted a ballot.",
       "invalid_token": "The voting token is invalid.",
+      "invalidCredentials": "The email address or token is incorrect.",
       "not_configured": "Voting is temporarily unavailable.",
       "not_open": "Voting is not open.",
       "partial_ballot": "Complete every category before submitting.",
@@ -528,6 +558,7 @@
       "session_invalid": "The voting session is invalid.",
       "session_expired": "The voting session has expired.",
       "token_locked": "This token is temporarily locked.",
+      "tokenLocked": "Too many unsuccessful attempts. This sign-in is temporarily locked.",
       "wrong_mode": "This action is unavailable for this voting mode.",
       "invalid_selection": "The selected candidate is not valid.",
       "abstain_not_allowed": "Abstaining is not allowed for this vote.",
@@ -539,11 +570,11 @@
   },
   "status": {
     "station": {
-      "draft": "Draft",
-      "open": "Open",
-      "closed": "Closed",
-      "archived": "Archived",
-      "cancelled": "Cancelled",
+      "draft": "DRAFT",
+      "open": "OPEN",
+      "closed": "CLOSED",
+      "archived": "ARCHIVED",
+      "cancelled": "CANCELLED",
       "unknown": "Unknown status"
     },
     "host_auth": {
@@ -561,18 +592,17 @@
   },
   "translationExamples": {
     "greeting": "Hello, {name}.",
-    "voterCount": {
-      "one": "{count} voter",
-      "other": "{count} voters"
+    "itemCount": {
+      "one": "{count} item",
+      "other": "{count} items"
     }
   },
   "voter": {
-    "restrictedSignInPending": "Restricted voter sign-in is temporarily unavailable and will be added in a later sync.",
     "deviceUnavailable": "Your device identifier could not be prepared. Try again.",
     "devicePrivacyNotice": "A hashed device identifier is used only to detect duplicate submissions in this Open (Mode B) election.",
     "station": {
       "title": "Polling Station",
-      "description": "Use this station's registration or ballot page."
+      "description": "Use this station's voting page."
     },
     "stationFallback": "Polling station",
     "states": {
@@ -607,7 +637,10 @@
     "vote": {
       "entryTitle": "Enter voting",
       "loading": "Loading your ballot.",
-      "token": "Voter token",
+      "instructions": "Use the email address the host registered and the token from your invitation email.",
+      "email": "Registered email address",
+      "emailInvalid": "Enter a valid email address.",
+      "token": "Voting token",
       "enter": "Enter voting",
       "retry": "Retry",
       "networkError": "Voting could not be entered. Check your connection and retry.",
@@ -615,9 +648,8 @@
       "notOpenDescription": "The voting window has not opened.",
       "opensAt": "Voting opens at {time}",
       "closedTitle": "Voting closed",
-      "closedDescription": "The voting window has closed.",
+      "closedDescription": "The voting window has closed. Results follow the station's results settings.",
       "lockedWait": "Try again in {minutes} minutes.",
-      "alreadyVoted": "This token has already been used.",
       "viewResults": "View results"
     },
     "success": {
@@ -634,6 +666,71 @@
       "openPollWarning": "Open poll: results are not verified",
       "final": "Final results"
     }
+  },
+  "roster": {
+    "uploadFile": "Upload roster CSV or XLSX",
+    "validationTable": "Roster validation",
+    "summary": "{valid} valid, {invalid} invalid, {duplicates} duplicates",
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "email": "Email Address",
+    "reason": "Reason",
+    "exclude": "Exclude",
+    "excludeRow": "Exclude this row",
+    "importValid": "Import valid rows",
+    "addIndividual": "Add Individual Member",
+    "reasonDuplicate": "This email is duplicated",
+    "reasonDuplicateExisting": "This email is already in the roster",
+    "reasonServerRejected": "The server rejected this row",
+    "reason.missing_first_name": "First name is missing",
+    "reason.missing_last_name": "Last name is missing",
+    "reason.missing_email": "Email address is missing",
+    "reason.invalid_email": "Enter a valid email address",
+    "reason.too_long": "A name is longer than 100 characters",
+    "lockedExplanation": "The roster is locked because the station is no longer in DRAFT.",
+    "counts": "Roster counts",
+    "countTotal": "{count} members",
+    "countNotSent": "{count} not sent",
+    "countQueued": "{count} queued",
+    "countSent": "{count} sent",
+    "countFailed": "{count} failed",
+    "search": "Search roster",
+    "statusFilter": "Invitation status",
+    "allStatuses": "All statuses",
+    "exportCsv": "Export CSV",
+    "memberTable": "Roster members",
+    "name": "Member name",
+    "invitationStatus": "Invitation status",
+    "hasVoted": "Has voted",
+    "actions": "Actions",
+    "resend": "Resend",
+    "editMember": "Edit member",
+    "deleteTitle": "Delete this member?",
+    "deleteDescription": "This member will be removed from the roster.",
+    "pagination": "Roster pages",
+    "page": "Page {page} of {pages}",
+    "status": {
+      "notSent": "NOT_SENT",
+      "queued": "QUEUED",
+      "sent": "SENT",
+      "failed": "FAILED"
+    },
+    "importResults": "Roster import results",
+    "chunkResult": "Chunk {chunk}: {stored} imported, {rejected} rejected."
+  },
+  "dispatch": {
+    "rosterLockWarning": "The roster will lock when voting opens.",
+    "progress": "Invitation progress",
+    "notSent": "{count} not sent",
+    "queued": "{count} queued",
+    "sent": "{count} sent",
+    "failed": "{count} failed",
+    "capacity": "About {count} emails per day available",
+    "dispatchInvitations": "Dispatch Voting Invitations",
+    "failedInvitations": "Failed invitations",
+    "confirmTitle": "Dispatch voting invitations?",
+    "confirmDescription": "Only members with NOT_SENT or FAILED status will be queued.",
+    "unsentConfirmation": "{count} members are not yet SENT."
   },
   "mocks": {
     "hostId": "00000000-0000-4000-8000-000000000001",
@@ -667,12 +764,12 @@
       "password": "Password",
       "showPassword": "Show password",
       "hidePassword": "Hide password",
-      "number": "Voter count",
+      "number": "Member count",
       "dateTime": "Voting starts",
       "select": "Mode",
       "selectPlaceholder": "Choose a mode",
-      "publicPoll": "Public poll",
-      "closedVote": "Closed vote",
+      "publicPoll": "Open (Mode B)",
+      "closedVote": "Restricted (Mode A)",
       "checkbox": "Accept the terms",
       "checkboxError": "Acceptance is required.",
       "disabled": "Disabled field"

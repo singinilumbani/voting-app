@@ -14,6 +14,112 @@ import {
 } from "@/components/ui/primitives";
 import { useT } from "@/lib/i18n";
 
+type ResultCategory = Awaited<ReturnType<typeof votingApi.results>>[number];
+
+export function ResultsCategory({
+  category,
+}: Readonly<{ category: ResultCategory }>) {
+  const t = useT();
+  const abstainResult = category.results.find(
+    (result) => result.candidateId === "ABSTAIN",
+  );
+  const abstentions = category.abstentions ?? abstainResult?.count;
+  const candidateResults = category.results.filter(
+    (result) => result.candidateId !== "ABSTAIN",
+  );
+  const total =
+    candidateResults.reduce((sum, item) => sum + item.count, 0) +
+    (abstentions ?? 0);
+  const highestCount = Math.max(
+    0,
+    ...candidateResults.map((item) => item.count),
+    abstentions ?? 0,
+  );
+  const abstentionPercentage =
+    abstentions !== undefined && total > 0
+      ? (abstentions / total) * 100
+      : 0;
+
+  return (
+    <M3Card as="section" className="voter-results__category">
+      <h2>{category.title}</h2>
+      <ol className="analytics-leaderboard">
+        {category.candidates.map((candidate) => {
+          const count =
+            candidateResults.find(
+              (item) => item.candidateId === candidate.id,
+            )?.count ?? 0;
+          const tied =
+            count > 0 &&
+            highestCount > 0 &&
+            candidateResults.filter((item) => item.count === highestCount)
+              .length > 1 &&
+            count === highestCount;
+          const leader = count === highestCount && count > 0;
+          const percentage = total > 0 ? (count / total) * 100 : 0;
+          return (
+            <li
+              className="analytics-leaderboard__candidate"
+              key={candidate.id}
+            >
+              <div className="analytics-leaderboard__candidate-meta">
+                <strong>{candidate.name}</strong>
+                <span>
+                  {t("analytics.candidateResult", {
+                    percentage: percentage.toFixed(1),
+                    count,
+                  })}
+                </span>
+              </div>
+              <div className="analytics-leaderboard__bar">
+                <span
+                  className={
+                    leader
+                      ? "analytics-leaderboard__bar-fill analytics-leaderboard__bar-fill--leader"
+                      : "analytics-leaderboard__bar-fill"
+                  }
+                  style={{ width: `${percentage}%` }}
+                />
+              </div>
+              <div className="analytics-leaderboard__badges">
+                {leader && (
+                  <span className="analytics-leaderboard__leader">
+                    {t("analytics.leader")}
+                  </span>
+                )}
+                {tied && (
+                  <StatusBadge status="warning">
+                    {t("analytics.tie")}
+                  </StatusBadge>
+                )}
+              </div>
+            </li>
+          );
+        })}
+        {abstentions !== undefined && (
+          <li className="analytics-leaderboard__candidate" key="abstentions">
+            <div className="analytics-leaderboard__candidate-meta">
+              <strong>{t("voter.ballot.abstain")}</strong>
+              <span>
+                {t("analytics.candidateResult", {
+                  percentage: abstentionPercentage.toFixed(1),
+                  count: abstentions,
+                })}
+              </span>
+            </div>
+            <div className="analytics-leaderboard__bar">
+              <span
+                className="analytics-leaderboard__bar-fill"
+                style={{ width: `${abstentionPercentage}%` }}
+              />
+            </div>
+          </li>
+        )}
+      </ol>
+    </M3Card>
+  );
+}
+
 export default function PublicResultsPage({
   params,
 }: Readonly<{ params: Promise<{ publicId: string }> }>) {
@@ -91,56 +197,7 @@ export default function PublicResultsPage({
       ) : (
         <div className="voter-results__categories">
           {results?.map((category) => (
-            <M3Card as="section" key={category.id} className="voter-results__category">
-              <h2>{category.title}</h2>
-              <ol className="analytics-leaderboard">
-                {category.candidates.map((candidate) => {
-                  const result = category.results.find(
-                    (item) => item.candidateId === candidate.id,
-                  );
-                  const count = result?.count ?? 0;
-                  const total = category.results.reduce(
-                    (sum, item) => sum + item.count,
-                    0,
-                  );
-                  const percentage =
-                    total > 0 ? (count / total) * 100 : 0;
-                  const highestCount = Math.max(
-                    0,
-                    ...category.results.map((item) => item.count),
-                  );
-                  const tied =
-                    count > 0 &&
-                    highestCount > 0 &&
-                    category.results.filter((item) => item.count === highestCount)
-                      .length > 1 &&
-                    count === highestCount;
-                  const leader = count === highestCount && count > 0;
-                  return (
-                    <li className="analytics-leaderboard__candidate" key={candidate.id}>
-                      <div className="analytics-leaderboard__candidate-meta">
-                        <strong>{candidate.name}</strong>
-                        <span>{t("analytics.candidateResult", { percentage: percentage.toFixed(1), count })}</span>
-                      </div>
-                      <div className="analytics-leaderboard__bar">
-                        <span
-                          className={
-                            leader
-                              ? "analytics-leaderboard__bar-fill analytics-leaderboard__bar-fill--leader"
-                              : "analytics-leaderboard__bar-fill"
-                          }
-                          style={{ width: `${percentage}%` }}
-                        />
-                      </div>
-                      <div className="analytics-leaderboard__badges">
-                        {leader && <span className="analytics-leaderboard__leader">{t("analytics.leader")}</span>}
-                        {tied && <StatusBadge status="warning">{t("analytics.tie")}</StatusBadge>}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </M3Card>
+            <ResultsCategory category={category} key={category.id} />
           ))}
         </div>
       )}

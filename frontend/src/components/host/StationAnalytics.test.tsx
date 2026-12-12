@@ -18,6 +18,11 @@ import {
   StationAnalytics,
 } from "./StationAnalytics";
 
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock }),
+}));
+
 const sampleSnapshot: AnalyticsSnapshot = {
   stationId: "station-analytics",
   stationName: "Community election",
@@ -25,8 +30,8 @@ const sampleSnapshot: AnalyticsSnapshot = {
   status: "OPEN",
   state: "LIVE",
   ballotsCast: 421,
-  approvedVoters: 500,
-  turnoutPercent: 84.2,
+  rosterSize: 500,
+  invitationCounts: { sent: 400, queued: 20, failed: 5, notSent: 75 },
   possibleDuplicates: 0,
   timeRemainingSeconds: 220,
   categories: [
@@ -88,6 +93,7 @@ function renderAnalytics(
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  pushMock.mockReset();
 });
 
 describe("station analytics", () => {
@@ -103,16 +109,30 @@ describe("station analytics", () => {
     },
   );
 
-  it("calculates turnout and the closed-vote ballots fraction", async () => {
+  it("calculates turnout from roster size and shows the ballots fraction", async () => {
     renderAnalytics();
 
     expect(await screen.findByText("84.2%")).toBeVisible();
     expect(screen.getByText("421 / 500")).toBeVisible();
+    expect(screen.getByText("421 ballots from 500 roster members")).toBeVisible();
     expect(screen.getByText("Live Connected")).toBeVisible();
     expect(screen.getByText(/Last Updated/)).toBeVisible();
     expect(
       screen.getByRole("progressbar", { name: "Turnout" }),
     ).toHaveAttribute("aria-valuenow", "84.2");
+  });
+
+  it("shows all invitation counts and links to the roster", async () => {
+    renderAnalytics();
+
+    expect(await screen.findByText("400 sent")).toBeVisible();
+    expect(screen.getByText("20 queued")).toBeVisible();
+    expect(screen.getByText("5 failed")).toBeVisible();
+    expect(screen.getByText("75 not sent")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "View roster" }));
+    expect(pushMock).toHaveBeenCalledWith(
+      "/host/stations/station-analytics/roster",
+    );
   });
 
   it("switches the countdown to closed when the window reaches zero", async () => {
@@ -128,8 +148,8 @@ describe("station analytics", () => {
     renderAnalytics({
       ...sampleSnapshot,
       stationMode: "PUBLIC_POLL",
-      approvedVoters: null,
-      turnoutPercent: null,
+      rosterSize: undefined,
+      invitationCounts: undefined,
       possibleDuplicates: 3,
     });
 
@@ -161,7 +181,7 @@ describe("station analytics", () => {
     renderAnalytics();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "View check-in activity for Chairperson",
+        name: "View station-wide check-in activity",
       }),
     );
     const drawer = await screen.findByRole("region", {

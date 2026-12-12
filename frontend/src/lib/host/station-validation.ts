@@ -39,14 +39,14 @@ export function parseVotingConfiguration(
   }
 
   const startsAt = new Date(parsed.startsAt);
-  const registrationClose = now;
+  const nowTimestamp = now.getTime();
   const latestAllowed = new Date(
-    registrationClose.getTime() +
+    nowTimestamp +
       STATION_LIMITS.voting.maximumScheduledDays * 86_400_000,
   );
   if (
     Number.isNaN(startsAt.getTime()) ||
-    startsAt < registrationClose ||
+    startsAt.getTime() < nowTimestamp ||
     startsAt > latestAllowed
   ) {
     throw new z.ZodError([

@@ -12,7 +12,7 @@ describe("getVoterEntryRoute", () => {
     ).toBe("/ballot");
   });
 
-  it("routes a Restricted open station to the temporary sign-in route", () => {
+  it("routes a Restricted open station to email and token sign-in", () => {
     expect(
       getVoterEntryRoute({
         publicId: "restricted-id",
@@ -22,20 +22,23 @@ describe("getVoterEntryRoute", () => {
     ).toBe("/vote");
   });
 
-  it("does not route Draft or Closed stations into voter activity", () => {
+  it.each(["DRAFT", "CLOSED", "ARCHIVED", "CANCELLED"])(
+    "does not route a %s station into voter activity",
+    (status) => {
     expect(
       getVoterEntryRoute({
-        publicId: "draft-id",
+        publicId: "station-id",
         mode: "CLOSED_VOTE",
-        status: "DRAFT",
+        status,
       }),
     ).toBeNull();
     expect(
       getVoterEntryRoute({
-        publicId: "closed-id",
+        publicId: "station-id",
         mode: "PUBLIC_POLL",
-        status: "CLOSED",
+        status,
       }),
     ).toBeNull();
-  });
+    },
+  );
 });

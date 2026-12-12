@@ -1,11 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { requireBackend } from "./helpers";
 
 test.describe("route smoke", () => {
-  test.beforeAll(async ({ request }) => {
-    await requireBackend(request);
-  });
-
   test("public and shared routes render", async ({ page }) => {
     for (const route of [
       "/",
@@ -19,6 +14,22 @@ test.describe("route smoke", () => {
       const response = await page.goto(route);
       expect(response?.status()).toBeLessThan(500);
       await expect(page.locator("body")).toBeVisible();
+    }
+  });
+
+  test("removed registration, status, approval, and mobile-gate routes return 404", async ({
+    page,
+  }) => {
+    for (const route of [
+      "/s/removed/register",
+      "/s/removed/registration-received",
+      "/s/removed/status",
+      "/s/removed/mobile-required",
+      "/host/stations/removed/voters",
+      "/host/stations/removed/approval-queue",
+    ]) {
+      const response = await page.goto(route);
+      expect(response?.status(), route).toBe(404);
     }
   });
 });

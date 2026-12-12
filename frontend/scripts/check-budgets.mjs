@@ -32,7 +32,8 @@ function routeBudget(routeKey, budgetKb) {
   console.log(`${routeKey}: ${kilobytes} KB gzipped (budget ${budgetKb} KB)`);
 }
 
-routeBudget("/s/[publicId]/register/page", 130);
 routeBudget("/s/[publicId]/ballot/page", 130);
 routeBudget("/host/page", 220);
-routeBudget("/host/stations/[id]/[tab]/page", 220);
+routeBudget("/host/stations/new/page", 220);
+routeBudget("/host/stations/[id]/edit/page", 220);
+routeBudget("/host/stations/[id]/analytics/page", 220);

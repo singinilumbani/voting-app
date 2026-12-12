@@ -16,11 +16,6 @@ export function uniqueUsername(prefix = "e2e"): string {
   return `${prefix}${uniqueSuffix()}`.replace(/[^A-Za-z0-9]/g, "").slice(0, 80);
 }
 
-export function uniquePhone(): string {
-  const suffix = String(Math.floor(1000000 + Math.random() * 8999999));
-  return `2659${suffix}`;
-}
-
 export async function requireBackend(request: APIRequestContext): Promise<void> {
   let reachable = false;
   try {
@@ -88,21 +83,18 @@ export async function mockCloudinaryUpload(page: Page): Promise<void> {
   });
 }
 
-export async function createAndLaunchStation(
+export async function createAndLaunchOpenStation(
   page: Page,
   options: {
     name: string;
-    mode: "CLOSED_VOTE" | "PUBLIC_POLL";
   },
 ): Promise<{ publicId: string; shareLink: string }> {
   await mockCloudinaryUpload(page);
   await page.goto("/host/stations/new");
 
-  await page.getByRole("textbox", { name: "Station name" }).fill(options.name);
+  await page.getByRole("textbox", { name: "Group name" }).fill(options.name);
   await page
-    .getByRole("radio", {
-      name: options.mode === "CLOSED_VOTE" ? /Restricted \(Mode A\)/ : /Open \(Mode B\)/,
-    })
+    .getByRole("radio", { name: /Open \(Mode B\)/ })
     .check();
   await page
     .getByRole("radio", { name: "Immediate live results" })
@@ -110,9 +102,9 @@ export async function createAndLaunchStation(
   await page.getByRole("button", { name: "Next" }).click();
 
   await page
-    .getByRole("textbox", { name: "Position or category name" })
+    .getByRole("textbox", { name: "Category name" })
     .fill("Chairperson");
-  await page.getByRole("button", { name: "Add position" }).click();
+  await page.getByRole("button", { name: "Add category" }).click();
   await page.getByRole("button", { name: "Next" }).click();
 
   await page
@@ -147,18 +139,6 @@ export async function createAndLaunchStation(
     .getByRole("button", { name: "Save" })
     .click();
   await page.getByRole("button", { name: "Next" }).click();
-
-  if (options.mode === "CLOSED_VOTE") {
-    await page
-      .getByRole("spinbutton", { name: "Estimated Voter Count" })
-      .fill("20");
-    await page
-      .getByRole("spinbutton", {
-        name: "Registration duration in hours",
-      })
-      .fill("1");
-    await page.getByRole("button", { name: "Next" }).click();
-  }
 
   await page
     .getByRole("radio", { name: "Open now" })

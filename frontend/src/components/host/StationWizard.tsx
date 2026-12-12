@@ -41,6 +41,8 @@ const LazyQRCode = dynamic(
 import { STATION_LIMITS } from "@/lib/shared/station-constants";
 import { CandidateEditorDialog } from "./CandidateEditorDialog";
 import { ImageUploader } from "./ImageUploader";
+import { RosterImportStep } from "./RosterImportStep";
+import { DispatchPanel } from "./DispatchPanel";
 import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 
 type CategoryDto = NonNullable<StationDto["categories"]>[number];
@@ -149,8 +151,8 @@ export function StationWizard({
   const steps = useMemo(
     () => [
       { index: 0, label: t("station.steps.basics") },
-      { index: 1, label: t("station.steps.positions") },
-      { index: 2, label: t("station.steps.nominees") },
+      { index: 1, label: t("station.steps.categories") },
+      { index: 2, label: t("station.steps.candidates") },
       ...(draft.basics.mode === "CLOSED_VOTE"
         ? [{ index: 3, label: t("station.steps.roster") }]
         : []),
@@ -1221,26 +1223,27 @@ export function StationWizard({
             </section>
           )}
           {draft.step === 3 && draft.basics.mode === "CLOSED_VOTE" && (
-            <form
-              className="station-wizard__form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                moveToStep(4);
-              }}
-            >
-              <M3Banner variant="info">
-                {t("station.rosterPending")}
-              </M3Banner>
+            <section className="station-wizard__form">
+              {activeStationId && (
+                <RosterImportStep stationId={activeStationId} />
+              )}
               <WizardNavigation
                 backLabel={t("common.back")}
                 nextLabel={t("common.next")}
                 busy={busy}
                 onBack={goBack}
+                onNext={() => moveToStep(4)}
               />
-            </form>
+            </section>
           )}
           {draft.step === 4 && (
             <section className="station-wizard__form">
+              {draft.basics.mode === "CLOSED_VOTE" && activeStationId && (
+                <DispatchPanel
+                  stationId={activeStationId}
+                  stationStatus={station?.status ?? "DRAFT"}
+                />
+              )}
               <fieldset className="station-option-group">
                 <legend>{t("station.votingStart")}</legend>
                 <label>
@@ -1303,7 +1306,7 @@ export function StationWizard({
                       `station.mode.${draft.basics.mode === "PUBLIC_POLL" ? "public" : "closed"}`,
                     )}
                   </dd>
-                  <dt>{t("station.positionCount")}</dt>
+                  <dt>{t("station.categoryCount")}</dt>
                   <dd>{categories.length}</dd>
                   <dt>{t("station.votingDuration")}</dt>
                   <dd>

@@ -23,8 +23,6 @@ const sampleStation: StationDto = {
   name: "Community election",
   mode: "CLOSED_VOTE",
   status: "DRAFT",
-  regStartsAt: null,
-  regEndsAt: null,
   voteStartsAt: null,
   voteEndsAt: null,
   resultsVisibility: "CONCEALED",
@@ -200,7 +198,7 @@ describe("station detail", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("locks candidate controls after registration closes", async () => {
+  it("locks candidate controls after the station opens", async () => {
     renderDetail({ ...sampleStation, status: "CLOSED" }, "candidates");
 
     expect(await screen.findByText(/Candidates are locked/)).toBeVisible();

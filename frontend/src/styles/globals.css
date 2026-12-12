@@ -1563,6 +1563,111 @@ button {
   margin-top: 1rem;
 }
 
+.roster-import,
+.roster-table-view {
+  display: grid;
+  gap: 1rem;
+}
+
+.roster-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-alabaster);
+  border-radius: var(--radius-medium);
+}
+
+.roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.roster-table caption {
+  padding: 0.75rem;
+  text-align: left;
+  font-weight: 600;
+}
+
+.roster-table th,
+.roster-table td {
+  border-bottom: 1px solid var(--color-alabaster);
+  padding: 0.65rem;
+  vertical-align: middle;
+}
+
+.roster-table th {
+  background: var(--color-surface-level-2);
+}
+
+.roster-table input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 8rem;
+  border: 1px solid var(--color-alabaster);
+  border-radius: var(--radius-medium);
+  padding: 0.5rem;
+  background: var(--color-surface-level-1);
+  color: var(--color-carbon);
+}
+
+.roster-table tr.roster-row--invalid {
+  background: var(--color-ochre-container);
+  color: var(--color-ochre);
+}
+
+.roster-table tr.roster-row--invalid input {
+  border-color: var(--color-ochre);
+}
+
+.roster-counts,
+.roster-filters,
+.roster-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.roster-status {
+  display: inline-flex;
+  border-radius: var(--radius-full);
+  padding: 0.2rem 0.6rem;
+  background: var(--color-surface-level-2);
+  font-size: var(--text-label);
+}
+
+.roster-status--failed {
+  background: var(--color-ochre-container);
+  color: var(--color-ochre);
+}
+
+.roster-add-member {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: end;
+  gap: 1rem;
+}
+
+.dispatch-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.dispatch-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.dispatch-progress progress {
+  flex: 1;
+}
+
+.dispatch-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
 .approval-queue {
   display: grid;
   gap: 1rem;
@@ -1993,8 +2098,7 @@ button {
   color: var(--color-carbon);
 }
 
-.voter-page__card,
-.mobile-required__card {
+.voter-page__card {
   width: min(100%, 40rem);
   display: grid;
   gap: 1rem;
@@ -2004,8 +2108,7 @@ button {
   background: var(--color-surface-level-1);
 }
 
-.voter-page__card h1,
-.mobile-required__card h1 {
+.voter-page__card h1 {
   margin: 0;
 }
 
@@ -2015,28 +2118,12 @@ button {
   background: var(--color-surface-level-2);
 }
 
-.voter-page__signal-status {
-  margin: 0;
-  color: color-mix(in srgb, var(--color-carbon) 75%, var(--color-platinum));
-}
-
-.mobile-required__qr {
-  display: grid;
-  place-items: center;
-  min-height: 192px;
-}
-
-.voter-registration-form {
+.voter-sign-in-form {
   display: grid;
   gap: 1rem;
 }
 
-.voter-registration-form h1,
-.voter-registration-form p {
-  margin: 0;
-}
-
-.voter-registration-form .ui-button {
+.voter-sign-in-form .ui-button {
   width: 100%;
 }
 
@@ -2264,35 +2351,4 @@ button {
   .voter-candidate__image img {
     transition: none;
   }
-}
-
-.voter-token {
-  display: grid;
-  gap: 0.75rem;
-  border: 1px solid var(--color-alabaster);
-  border-radius: var(--radius-large);
-  padding: 1rem;
-  background: var(--color-surface-level-2);
-}
-
-.voter-token__value {
-  display: block;
-  font-family: var(--font-commissioner), var(--font-sans);
-  font-size: clamp(1.35rem, 7vw, 2rem);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  overflow-wrap: anywhere;
-  text-align: center;
-}
-
-.voter-token__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.voter-token__warning {
-  margin: 0;
-  color: color-mix(in srgb, var(--color-carbon) 75%, var(--color-platinum));
-  font-size: var(--text-label);
 }

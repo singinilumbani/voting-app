@@ -83,21 +83,21 @@ describe("polling station wizard", () => {
   it("validates station basics and skips the Restricted roster step for an Open station", async () => {
     const { container } = render(<StationWizard />);
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findAllByText("Enter a station name.")).toHaveLength(1);
+    expect(await screen.findAllByText("Enter a group name.")).toHaveLength(1);
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Station name" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Group name" }), {
       target: { value: "Community election" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("Positions")).toBeInTheDocument();
+    expect(await screen.findByText("Categories")).toBeInTheDocument();
 
     fireEvent.change(
-      screen.getByRole("textbox", { name: "Position or category name" }),
+      screen.getByRole("textbox", { name: "Category name" }),
       {
         target: { value: "Chairperson" },
       },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Add position" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add category" }));
     expect(
       await screen.findByRole("heading", { name: "Chairperson" }),
     ).toBeInTheDocument();
@@ -130,7 +130,7 @@ describe("polling station wizard", () => {
     expect(
       await screen.findByRole("heading", { name: "Voting Window" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Registration")).not.toBeInTheDocument();
+    expect(screen.queryByText("Roster")).not.toBeInTheDocument();
     expect(container.querySelector("svg")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Review and launch" }));
@@ -163,7 +163,7 @@ describe("polling station wizard", () => {
       within(prompt).getByRole("button", { name: "Resume draft" }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Positions" }),
+      await screen.findByRole("heading", { name: "Categories" }),
     ).toBeInTheDocument();
     await waitFor(() => expect(readStationDraft()?.step).toBe(1));
   });
@@ -179,7 +179,7 @@ describe("polling station wizard", () => {
     );
 
     expect(
-      await screen.findByRole("textbox", { name: "Station name" }),
+      await screen.findByRole("textbox", { name: "Group name" }),
     ).toHaveValue("");
     expect(readStationDraft()).toBeNull();
   });

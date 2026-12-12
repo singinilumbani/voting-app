@@ -17,14 +17,22 @@ import { ConfirmDialog } from "@/components/ui/dialogs";
 import { Icon } from "@/components/ui/Icon";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import type { HostDto, StationDto } from "@/lib/api/schemas";
+import { analyticsApi } from "@/lib/api/analytics";
 import { stationsApi } from "@/lib/api/stations";
 import { useT } from "@/lib/i18n";
 import { discardStationDraft } from "@/lib/host/station-draft";
 import { useStationDraft } from "@/lib/host/use-station-draft";
 import { useCurrentTime } from "@/lib/host/use-current-time";
 
-const filters = ["All", "Active", "Scheduled", "Past"] as const;
-type StationFilter = (typeof filters)[number];
+const filters = [
+  "All",
+  "DRAFT",
+  "OPEN",
+  "CLOSED",
+  "ARCHIVED",
+  "CANCELLED",
+] as const;
+type StationStatusFilter = (typeof filters)[number];
 
 type StationDashboardProps = Readonly<{
   host: HostDto;
@@ -47,9 +55,7 @@ function statusStyle(
 function keyDate(station: StationDto): string | null {
   return (
     station.voteStartsAt ??
-    station.regEndsAt ??
     station.voteEndsAt ??
-    station.regStartsAt ??
     null
   );
 }
@@ -106,7 +112,27 @@ function StationCard({ station }: Readonly<{ station: StationDto }>) {
   const router = useRouter();
   const date = keyDate(station);
   const stationId = station.id ?? station.stationId;
-  const count = station.ballotsCast ?? 0;
+  const isRestricted = station.mode === "CLOSED_VOTE";
+  const summaryQuery = useQuery({
+    queryKey: ["station-analytics", stationId],
+    queryFn: () => {
+      if (!stationId) throw new Error("Station ID is unavailable.");
+      return analyticsApi.snapshot(stationId);
+    },
+    enabled: isRestricted && Boolean(stationId),
+    retry: false,
+  });
+  const summary = summaryQuery.data;
+  const restrictedMetrics =
+    summary?.stationMode === "CLOSED_VOTE" &&
+    summary.rosterSize !== undefined &&
+    summary.invitationCounts
+      ? {
+          rosterSize: summary.rosterSize,
+          invitationsSent: summary.invitationCounts.sent,
+          ballotsCast: summary.ballotsCast,
+        }
+      : null;
 
   return (
     <M3Card className="station-card">
@@ -136,9 +162,35 @@ function StationCard({ station }: Readonly<{ station: StationDto }>) {
             {t("station.keyDate")}: {new Date(date).toLocaleString()}
           </time>
         )}
-        <span>
-          {t("station.ballotsCast", { count })}
-        </span>
+        {isRestricted ? (
+          restrictedMetrics ? (
+            <>
+              <span>
+                {t("station.rosterSize", {
+                  count: restrictedMetrics.rosterSize,
+                })}
+              </span>
+              <span>
+                {t("station.invitationsSent", {
+                  count: restrictedMetrics.invitationsSent,
+                })}
+              </span>
+              <span>
+                {t("station.ballotsCast", {
+                  count: restrictedMetrics.ballotsCast,
+                })}
+              </span>
+            </>
+          ) : summaryQuery.isPending ? (
+            <span role="status">{t("station.metricsLoading")}</span>
+          ) : (
+            <span role="alert">{t("station.metricsUnavailable")}</span>
+          )
+        ) : (
+          <span>
+            {t("station.ballotsCast", { count: station.ballotsCast ?? 0 })}
+          </span>
+        )}
       </button>
     </M3Card>
   );
@@ -147,17 +199,21 @@ function StationCard({ station }: Readonly<{ station: StationDto }>) {
 export function StationDashboard({ host }: StationDashboardProps) {
   const t = useT();
   const router = useRouter();
-  const [filter, setFilter] = useState<StationFilter>("All");
+  const [filter, setFilter] = useState<StationStatusFilter>("All");
   const [search, setSearch] = useState("");
   const [draftActionError, setDraftActionError] = useState<string | null>(null);
   const { draft, error: draftError } = useStationDraft();
   const stations = useQuery({
-    queryKey: ["host-stations", filter, search],
-    queryFn: () => stationsApi.list({ filter, search }),
+    queryKey: ["host-stations", search],
+    queryFn: () => stationsApi.list({ filter: "All", search }),
     retry: false,
   });
 
-  const items = stations.data?.stations ?? [];
+  const allItems = stations.data?.stations ?? [];
+  const items =
+    filter === "All"
+      ? allItems
+      : allItems.filter((station) => station.status.toUpperCase() === filter);
   const createStation = () => router.push("/host/stations/new");
   const resumeDraft = () => {
     if (!draft) return;
@@ -198,12 +254,13 @@ export function StationDashboard({ host }: StationDashboardProps) {
         />
       )}
       {(stations.isPending ||
-        items.length > 0 ||
+        allItems.length > 0 ||
         filter !== "All" ||
         search.length > 0) && (
         <div className="station-dashboard__controls">
           <div
             className="station-dashboard__filters"
+            role="group"
             aria-label={t("station.filterBy")}
           >
             {filters.map((item) => (
