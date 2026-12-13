@@ -60,8 +60,12 @@ export function createContainer(
     policy: 'strict' | 'loose',
     namespace: string,
     limit: number,
-    windowMs: number
+    windowMs: number,
+    scalePerIp = false
   ): RateLimiter => {
+    const effectiveLimit = scalePerIp
+      ? Math.ceil(limit * config.rateLimitIpMultiplier)
+      : limit;
     const secret = config.tokenHmacSecret;
     if (!secret) {
       return {
@@ -71,8 +75,10 @@ export function createContainer(
       };
     }
     const binding = options.rateLimitBindings?.[policy];
-    if (binding) return new CloudflareRateLimiter(binding, secret, namespace);
-    return new DatabaseRateLimiter(RateLimitRepository.fromClient(client), secret, limit, windowMs);
+    if (binding && config.appEnv === 'production') {
+      return new CloudflareRateLimiter(binding, secret, namespace);
+    }
+    return new DatabaseRateLimiter(RateLimitRepository.fromClient(client), secret, effectiveLimit, windowMs);
   };
   const hostAuthServiceFactory = (client: DbClient) =>
     new HostAuthService(HostAuthRepository.fromClient(client), {
@@ -82,6 +88,14 @@ export function createContainer(
         createEmailService(config, logger, EmailRepository.fromClient(client)),
       rateLimiter:
         options.rateLimiter ?? createRateLimiter(client, 'strict', 'host-auth', 5, 15 * 60 * 1000),
+      ipRateLimiter: createRateLimiter(
+        client,
+        'strict',
+        'host-auth-ip',
+        5,
+        15 * 60 * 1000,
+        true
+      ),
       cloudinary: new CloudinaryService(config, logger)
     });
   const stationServiceFactory = (client: DbClient) => {
@@ -91,7 +105,14 @@ export function createContainer(
   const votingServiceFactory = (client: DbClient) =>
     new VotingService(VotingRepository.fromClient(client), {
       config,
-      ipRateLimiter: createRateLimiter(client, 'loose', 'voting-ip', 20, 60_000)
+      ipRateLimiter: createRateLimiter(
+        client,
+        'loose',
+        'voting-ip',
+        config.restrictedSigninPerIpPerMinute,
+        60_000,
+        true
+      )
     });
   const analyticsCache = new InMemoryAnalyticsSnapshotCache();
   const analyticsServiceFactory = (client: DbClient) =>
@@ -99,8 +120,20 @@ export function createContainer(
   const rosterServiceFactory = (client: DbClient) =>
     new RosterService(RosterRepository.fromClient(client), {
       config,
-      importRateLimiter: createRateLimiter(client, 'strict', 'roster-import', 20, 60 * 60 * 1000),
-      manualRateLimiter: createRateLimiter(client, 'strict', 'roster-manual', 120, 60 * 60 * 1000)
+      importRateLimiter: createRateLimiter(
+        client,
+        'strict',
+        'roster-import',
+        config.rosterImportPerHostPerHour,
+        60 * 60 * 1000
+      ),
+      manualRateLimiter: createRateLimiter(
+        client,
+        'strict',
+        'roster-manual',
+        config.rosterManualPerHostPerHour,
+        60 * 60 * 1000
+      )
     });
   const invitationServiceFactory = (client: DbClient) => {
     const rosterRepository = RosterRepository.fromClient(client);
@@ -109,7 +142,25 @@ export function createContainer(
       EmailRepository.fromClient(client),
       logger
     );
-    return new InvitationService(rosterRepository, dispatcher, config);
+    return new InvitationService(
+      rosterRepository,
+      dispatcher,
+      config,
+      createRateLimiter(
+        client,
+        'strict',
+        'invitation-dispatch',
+        config.invitationDispatchPerStationPerHour,
+        60 * 60 * 1000
+      ),
+      createRateLimiter(
+        client,
+        'strict',
+        'invitation-resend',
+        config.invitationResendPerMemberPerHour,
+        60 * 60 * 1000
+      )
+    );
   };
   const databaseClientScope = options.databaseClientScope ?? 'shared';
   const createDatabaseClient = options.createDatabaseClient;

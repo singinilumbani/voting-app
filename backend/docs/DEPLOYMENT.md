@@ -13,25 +13,59 @@ Set `TRUSTED_PROXY=vercel` only when the frontend rewrite adds `x-proxy-secret` 
 
 ## Environment variables
 
-| Variable | Default | Validation |
-| --- | --- | --- |
-| `RETENTION_DAYS` | `4` | Integer 3–5 |
-| `ABANDONED_ACCOUNT_DAYS` | `30` | Integer 1–365 |
-| `SESSION_TTL_DAYS` | `30` | Integer 1–365 |
-| `EMAIL_VERIFICATION_TTL_HOURS` | `24` | Integer 1–168 |
-| `PASSWORD_RESET_TTL_HOURS` | `1` | Integer 1–168 |
-| `PASSWORD_MIN_LENGTH` | `12` | Integer 1–128 |
-| `PASSWORD_MAX_LENGTH` | `128` | Integer 1–128 |
-| `PASSWORD_HASH_ITERATIONS` | `5000` | Beta new-hash work factor; must not exceed the max |
-| `PASSWORD_HASH_TARGET_ITERATIONS` | `600000` | OWASP target for PBKDF2-HMAC-SHA256 |
-| `PASSWORD_HASH_MAX_ITERATIONS` | `5000` | Free-plan safety ceiling; raise only with a paid-plan CPU decision |
-| `ROSTER_MAX_MEMBERS` | `2500` | Integer 1–50000 |
-| `EMAIL_PROVIDER_KEYS` | `[]` | JSON array of provider key objects |
-| `EMAIL_PAYLOAD_SECRET` | none | Private string, at least 32 characters |
-| `CLOUDINARY_ENV_PREFIX` | `dev` locally or `prod` in production | `dev` or `prod` |
-| `CLOUDINARY_UPLOAD_FOLDER` | `voting-app` | Asset folder root |
-| `TRUSTED_PROXY` | `cloudflare` | `none`, `cloudflare`, or `vercel` |
-| `PROXY_SHARED_SECRET` | none | Required, at least 32 characters, only in `vercel` mode |
+The table is the complete runtime configuration matrix. `Local` is development, `Beta` is staging, and `Official` is the production deployment. Values marked `owner` require a deployment decision.
+
+| Variable | Purpose | Local | Beta | Official | Secret |
+| --- | --- | --- | --- | --- | --- |
+| `APP_ENV` | Runtime environment | `development` | `staging` | `production` | No |
+| `DB_DRIVER` | Database client | `pg` | `neon` | `neon` | No |
+| `DATABASE_URL` | Database connection | Local PostgreSQL URL | Staging Neon URL | Official Neon URL | Yes |
+| `PORT` | Local HTTP port | `8787` | Not used | Not used | No |
+| `APP_BASE_URL` | Public application base URL | `http://localhost:3000` | Owner staging URL | Owner official URL | No |
+| `COOKIE_DOMAIN` | Shared cookie parent domain | Empty | Owner staging parent domain | Owner official parent domain | No |
+| `CORS_ORIGINS` | Exact credentialed browser origins | `http://localhost:3000` | Owner staging URL | Owner official URL | No |
+| `TRUSTED_PROXY` | Client-IP trust mode | `cloudflare` | `cloudflare` or `vercel` | `cloudflare` or `vercel` | No |
+| `PROXY_SHARED_SECRET` | Vercel proxy shared secret | Empty | Required, 32+ chars, if Vercel mode | Required, 32+ chars, if Vercel mode | Yes |
+| `PASSWORD_HASH_ITERATIONS` | New-password PBKDF2 work factor | `5000` | `5000` | `5000` until paid-plan decision | No |
+| `PASSWORD_HASH_TARGET_ITERATIONS` | OWASP target work factor | `600000` | `600000` | `600000` | No |
+| `PASSWORD_HASH_MAX_ITERATIONS` | Rehash ceiling | `5000` | `5000` | `5000` until paid-plan decision | No |
+| `ENABLE_EMAIL_VERIFICATION` | Enforce host email verification | `false` | `false` | Owner decision | No |
+| `EMAIL_PROVIDER` | Legacy host-email provider | `console` | `console` or `brevo` | `console` or `brevo` | No |
+| `BREVO_API_KEY` | Legacy Brevo API key | Empty | Required if provider is Brevo | Required if provider is Brevo | Yes |
+| `EMAIL_FROM` | Legacy host-email sender | `noreply@example.test` | Owner verified sender | Owner verified sender | No |
+| `EMAIL_PROVIDER_KEYS` | Dispatch provider-key pool | `[]` | JSON provider-key array | JSON provider-key array | Yes |
+| `EMAIL_PAYLOAD_SECRET` | AES-GCM payload encryption key | 32+ character local value | 32+ character staging secret | 32+ character official secret | Yes |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary account name | Owner local account | Owner staging account | Owner official account | No |
+| `CLOUDINARY_API_KEY` | Cloudinary API key | Owner local value | Owner staging value | Owner official value | No |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret | Owner local secret | Owner staging secret | Owner official secret | Yes |
+| `CLOUDINARY_ENV_PREFIX` | Asset environment prefix | `dev` | `dev` | `prod` | No |
+| `CLOUDINARY_UPLOAD_FOLDER` | Cloudinary asset folder root | `voting-app` | `voting-app` | `voting-app` | No |
+| `TOKEN_HMAC_SECRET` | Token and rate-limit HMAC key | 32+ character local value | 32+ character staging secret | 32+ character official secret | Yes |
+| `SESSION_SECRET` | Host session signing key | 32+ character local value | 32+ character staging secret | 32+ character official secret | Yes |
+| `PUBLIC_POLL_BALLOT_CEILING` | Open-mode ballot ceiling | `2500` | `2500` | `2500` | No |
+| `ROSTER_MAX_MEMBERS` | Restricted roster design ceiling | `2500` | `2500` | `2500` | No |
+| `RETENTION_DAYS` | Raw-data retention after conclusion | `4` | `4` | `4` | No |
+| `ABANDONED_ACCOUNT_DAYS` | Abandoned temporary-account lifetime | `30` | `30` | `30` | No |
+| `SESSION_TTL_DAYS` | Absolute host-session lifetime | `30` | `30` | `30` | No |
+| `EMAIL_VERIFICATION_TTL_HOURS` | Email-verification lifetime | `24` | `24` | `24` | No |
+| `PASSWORD_RESET_TTL_HOURS` | Password-reset lifetime | `1` | `1` | `1` | No |
+| `PASSWORD_MIN_LENGTH` | Minimum password length | `12` | `12` | `12` | No |
+| `PASSWORD_MAX_LENGTH` | Maximum password length | `128` | `128` | `128` | No |
+| `DB_STATEMENT_TIMEOUT_MS` | pg/Neon statement timeout | `8000` | `8000` | `8000` | No |
+| `RATE_LIMIT_IP_MULTIPLIER` | Scales only per-IP limits outside production | `1` | `1` or staging load-test value | `1` only | No |
+| `RESTRICTED_SIGNIN_PER_IP_PER_MINUTE` | Restricted sign-in/vote-entry per-IP limit | `20` | `20` | `20` | No |
+| `ROSTER_IMPORT_PER_HOST_PER_HOUR` | JSON roster import per-host limit | `20` | `20` | `20` | No |
+| `ROSTER_MANUAL_PER_HOST_PER_HOUR` | Manual member-add per-host limit | `120` | `120` | `120` | No |
+| `INVITATION_DISPATCH_PER_STATION_PER_HOUR` | Station dispatch limit | `6` | `6` | `6` | No |
+| `INVITATION_RESEND_PER_MEMBER_PER_HOUR` | Per-member resend limit | `10` | `10` | `10` | No |
+
+### Test and local script variables
+
+| Variable | Purpose | Local | Beta | Official | Secret |
+| --- | --- | --- | --- | --- | --- |
+| `TEST_DATABASE_URL` | Test database connection used by test helpers | Local test database URL | Not used | Not used | Yes |
+| `DEMO_HOST_EMAIL` | Seed script host email | Owner local value | Not used | Not used | No |
+| `DEMO_HOST_PASSWORD` | Seed script host password | Owner local value | Not used | Not used | Yes |
 
 ## Email provider secret
 

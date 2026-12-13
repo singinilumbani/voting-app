@@ -13,7 +13,11 @@ export async function createNeonDbClient(config: AppConfig): Promise<DbClient> {
   }
 
   neonConfig.webSocketConstructor = WebSocket;
-  const pool = new Pool({ connectionString: config.databaseUrl });
+  const pool = new Pool({
+    connectionString: config.databaseUrl,
+    query_timeout: config.dbStatementTimeoutMs,
+    options: `-c statement_timeout=${config.dbStatementTimeoutMs}`
+  });
   const db = drizzle(pool, { schema });
 
   return {

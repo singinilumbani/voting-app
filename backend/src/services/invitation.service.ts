@@ -3,17 +3,31 @@ import { AppError, NotFoundError } from '../core/app-error.js';
 import type { RosterRepository } from '../repositories/roster.repository.js';
 import type { EmailDispatcherService } from './email.service.js';
 import { generateVoterToken, hashToken, normalizeTokenInput } from '../shared/token/token.js';
+import type { RateLimiter } from './rate-limiter.js';
+
 
 export class InvitationService {
   constructor(
     private readonly repository: RosterRepository,
     private readonly dispatcher: EmailDispatcherService,
-    private readonly config: Pick<AppConfig, 'tokenHmacSecret' | 'appBaseUrl'>
+    private readonly config: Pick<
+      AppConfig,
+      | 'tokenHmacSecret'
+      | 'appBaseUrl'
+      | 'invitationDispatchPerStationPerHour'
+      | 'invitationResendPerMemberPerHour'
+    >,
+    private readonly dispatchLimiter?: RateLimiter,
+    private readonly resendLimiter?: RateLimiter
   ) {}
 
   async dispatch(hostId: string, stationId: string) {
     const station = await this.requireOwnedRestricted(hostId, stationId);
     this.requireDispatchAllowed(station.status);
+    if (this.dispatchLimiter &&
+        !(await this.dispatchLimiter.consume(`invitation-dispatch:station:${stationId}`))) {
+      throw new AppError('errors.dispatch.rate_limited', 429);
+    }
     const members = await this.repository.listDispatchable(station.id);
     let queued = 0;
     for (const member of members) {
@@ -28,6 +42,10 @@ export class InvitationService {
   async resend(hostId: string, stationId: string, memberId: string) {
     const station = await this.requireOwnedRestricted(hostId, stationId);
     this.requireDispatchAllowed(station.status);
+    if (this.resendLimiter &&
+        !(await this.resendLimiter.consume(`invitation-resend:member:${memberId}`))) {
+      throw new AppError('errors.dispatch.rate_limited', 429);
+    }
     const member = await this.repository.findById(station.id, memberId);
     if (!member) throw new NotFoundError('errors.roster.memberNotFound');
     if (!(await this.queueMember(station, member, true))) {

@@ -60,7 +60,9 @@ describe('InvitationService', () => {
     const context = makeContext();
     const service = new InvitationService(context.repository, context.dispatcher, {
       tokenHmacSecret: 'voting-secret-at-least-32-characters',
-      appBaseUrl: 'https://app.example.test'
+      appBaseUrl: 'https://app.example.test',
+      invitationDispatchPerStationPerHour: 6,
+      invitationResendPerMemberPerHour: 10
     });
     await service.dispatch('host-1', 'station-1');
     expect(context.enqueued).toHaveLength(1);
@@ -76,7 +78,9 @@ describe('InvitationService', () => {
     const context = makeContext();
     const service = new InvitationService(context.repository, context.dispatcher, {
       tokenHmacSecret: 'voting-secret-at-least-32-characters',
-      appBaseUrl: 'https://app.example.test'
+      appBaseUrl: 'https://app.example.test',
+      invitationDispatchPerStationPerHour: 6,
+      invitationResendPerMemberPerHour: 10
     });
     await expect(service.status('host-1', 'station-1')).resolves.toMatchObject({
       queued: 1,
@@ -97,7 +101,9 @@ describe('InvitationService', () => {
     });
     const service = new InvitationService(context.repository, context.dispatcher, {
       tokenHmacSecret: 'voting-secret-at-least-32-characters',
-      appBaseUrl: 'https://app.example.test'
+      appBaseUrl: 'https://app.example.test',
+      invitationDispatchPerStationPerHour: 6,
+      invitationResendPerMemberPerHour: 10
     });
     await expect(service.dispatch('host-1', 'station-1')).rejects.toMatchObject({
       key: 'errors.dispatch.closed',

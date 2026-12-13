@@ -33,6 +33,13 @@ describe('loadConfig', () => {
       passwordResetTtlHours: 1,
       passwordMinLength: 12,
       passwordMaxLength: 128,
+      dbStatementTimeoutMs: 8000,
+      rateLimitIpMultiplier: 1,
+      restrictedSigninPerIpPerMinute: 20,
+      rosterImportPerHostPerHour: 20,
+      rosterManualPerHostPerHour: 120,
+      invitationDispatchPerStationPerHour: 6,
+      invitationResendPerMemberPerHour: 10,
       corsOrigins: ['https://app.example', 'https://admin.example']
     });
   });
@@ -138,5 +145,25 @@ describe('loadConfig', () => {
       TRUSTED_PROXY: 'vercel',
       PROXY_SHARED_SECRET: '12345678901234567890123456789012'
     }).trustedProxy).toBe('vercel');
+  });
+
+  it('defaults load limits and rejects production IP multiplier', () => {
+    expect(loadConfig({})).toMatchObject({
+      dbStatementTimeoutMs: 8000,
+      rateLimitIpMultiplier: 1,
+      restrictedSigninPerIpPerMinute: 20,
+      rosterImportPerHostPerHour: 20,
+      rosterManualPerHostPerHour: 120,
+      invitationDispatchPerStationPerHour: 6,
+      invitationResendPerMemberPerHour: 10
+    });
+    expect(loadConfig({
+      APP_ENV: 'staging',
+      RATE_LIMIT_IP_MULTIPLIER: '10'
+    }).rateLimitIpMultiplier).toBe(10);
+    expect(() => loadConfig({
+      APP_ENV: 'production',
+      RATE_LIMIT_IP_MULTIPLIER: '10'
+    })).toThrow();
   });
 });

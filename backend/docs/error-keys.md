@@ -21,6 +21,7 @@ Generated from `src/shared/messages.ts` and throw-site string scans.
 | `errors.dispatch.closed` | TBD | See throw-site scan | TBD |
 | `errors.dispatch.memberNotFound` | TBD | See throw-site scan | TBD |
 | `errors.dispatch.notConfigured` | TBD | See throw-site scan | TBD |
+| `errors.dispatch.rate_limited` | TBD | See throw-site scan | TBD |
 | `errors.dispatch.tokenGenerationFailed` | TBD | See throw-site scan | TBD |
 | `errors.email.payload_invalid` | TBD | See throw-site scan | TBD |
 | `errors.email.payload_secret_missing` | TBD | See throw-site scan | TBD |

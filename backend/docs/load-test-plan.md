@@ -94,3 +94,9 @@ limits for a test.
   provisional until a controlled staging run is reviewed.
 
 The script was not run as part of this change.
+
+## Staging-only IP multiplier
+
+Set `RATE_LIMIT_IP_MULTIPLIER` above `1` only in staging/test environments. It scales only per-IP application limits. Production startup fails if the multiplier is not `1`.
+
+429 responses count as load-test failures except in explicit lockout tests. The Restricted per-email lockout of five failures and 15 minutes is never relaxed.

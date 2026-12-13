@@ -68,6 +68,7 @@ export const MESSAGE_KEYS = Object.freeze({
     }),
     dispatch: Object.freeze({
       closed: 'errors.dispatch.closed',
+      rateLimited: 'errors.dispatch.rate_limited',
       notConfigured: 'errors.dispatch.notConfigured',
       memberNotFound: 'errors.dispatch.memberNotFound',
       tokenGenerationFailed: 'errors.dispatch.tokenGenerationFailed'

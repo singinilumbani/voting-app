@@ -12,7 +12,11 @@ export async function createNodePostgresDbClient(config: AppConfig): Promise<DbC
     throw new Error('DATABASE_URL is required to create a database client');
   }
 
-  const pool = new Pool({ connectionString: config.databaseUrl });
+  const pool = new Pool({
+    connectionString: config.databaseUrl,
+    query_timeout: config.dbStatementTimeoutMs,
+    options: `-c statement_timeout=${config.dbStatementTimeoutMs}`
+  });
   const db = drizzle(pool, { schema });
 
   return {

@@ -58,6 +58,7 @@ export interface HostAuthServiceDependencies {
   passwordHasher: PasswordHasher;
   emailService: EmailService;
   rateLimiter: RateLimiter;
+  ipRateLimiter?: RateLimiter;
   cloudinary?: CloudinaryService;
   now?: () => Date;
 }
@@ -156,7 +157,9 @@ export class HostAuthService {
 
   async login(username: string, password: string, ip: string): Promise<LoginResult> {
     const canonicalUsername = username.trim().toLowerCase();
-    const ipAllowed = await this.dependencies.rateLimiter.consume(`login:ip:${ip}`);
+    const ipAllowed = await (this.dependencies.ipRateLimiter ?? this.dependencies.rateLimiter).consume(
+      `login:ip:${ip}`
+    );
     const usernameAllowed = await this.dependencies.rateLimiter.consume(
       `login:username:${canonicalUsername}`
     );
@@ -244,7 +247,9 @@ export class HostAuthService {
 
   async forgotPassword(email: string, ip: string): Promise<void> {
     const normalizedEmail = email.trim().toLowerCase();
-    const ipAllowed = await this.dependencies.rateLimiter.consume(`forgot:ip:${ip}`);
+    const ipAllowed = await (this.dependencies.ipRateLimiter ?? this.dependencies.rateLimiter).consume(
+      `forgot:ip:${ip}`
+    );
     const emailAllowed = await this.dependencies.rateLimiter.consume(
       `forgot:email:${normalizedEmail}`
     );

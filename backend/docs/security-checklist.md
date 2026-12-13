@@ -4,13 +4,18 @@ This checklist describes the backend beta protections, their boundaries, and ope
 
 ## v4 data and dispatch protections
 
-- `registered_voters` stores roster identity, HMAC token hash, dispatch state and vote state. Raw plaintext tokens exist only in encrypted email job payloads and are erased after sent/failed terminal states.
+- `registered_voters` stores roster identity, HMAC token hash, dispatch state and vote state. Raw plaintext tokens exist only in encrypted email job payloads and the recipient's inbox; they are never logged, stored clear or returned by an API.
 - `email_jobs` stores encrypted payloads, queue status and lease/attempt metadata. `email_provider_keys` stores limits and cooldown state, never provider API keys.
 - Email provider API keys are supplied through `EMAIL_PROVIDER_KEYS` and `EMAIL_PAYLOAD_SECRET` is required for payload encryption.
 - Roster import is JSON-only and capped at 500 rows. The station limit defaults to 2,500 members. Import and manual-add operations have host-hourly limits.
 - Restricted sign-in uses email plus HMAC token; unknown email and wrong token share the same key. Five failures lock 15 minutes and ten flag the member.
 - Cloudinary uploads are signed for DRAFT stations only. Staging public IDs are host-prefix-owned and committed candidates/logos store public IDs only.
 - Retention deletes roster rows, token hashes and station email jobs before archiving non-premium stations. Cloudinary prefix purge is isolated and retried.
+- Default application limits: host login and forgot-password use the strict Cloudflare binding at 5/minute and the database fallback at 5/15 minutes, per IP and username/email; Restricted sign-in and vote-entry 20/minute/IP; Open ballot submission 20/minute/IP; per-email Restricted lockout 5 failures/15 minutes authoritative; roster import 20/hour/host; manual member add 120/hour/host; invitation dispatch 6/hour/station; resend 10/hour/member.
+- `RATE_LIMIT_IP_MULTIPLIER` may scale per-IP limits outside production; production startup rejects values above 1.
+- `DB_STATEMENT_TIMEOUT_MS` defaults to 8000 ms for pg and Neon; HTTP 408 does not by itself cancel in-flight database/application work.
+- Cloudinary signed uploads are limited to 2 MB (`maxBytes: 2097152`) and store public IDs only.
+- Results access credentials have no separate expiry and remain valid until the station is archived or purged.
 
 ## Protections implemented
 
@@ -51,6 +56,16 @@ This checklist describes the backend beta protections, their boundaries, and ope
 - `PASSWORD_HASH_MAX_ITERATIONS` defaults to 5,000 and prevents a paid-plan setting from being accidentally applied beyond the free-plan-safe ceiling.
 - Verification reads the iteration count stored in `pbkdf2-sha256$iterations$salt$hash`.
 - Successful logins rehash stored hashes below the configured value once, silently skipping on failure. Rehashing cannot exceed the configured max.
+
+## Explicit limits and database timeout
+
+- Restricted sign-in per IP: 20 attempts/minute. The per-email lockout remains authoritative at 5 failures/15 minutes.
+- Roster import: 20 requests/hour/host.
+- Manual member addition: 120/hour/host.
+- Invitation dispatch: 6/hour/station.
+- Single-member resend: 10/hour/member.
+- `RATE_LIMIT_IP_MULTIPLIER` scales only per-IP limits outside production.
+- `DB_STATEMENT_TIMEOUT_MS` defaults to 8000 ms and is applied to both pg and Neon clients. HTTP 408 handling does not cancel application/database work by itself.
 
 ## Account lifecycle
 

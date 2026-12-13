@@ -53,6 +53,13 @@ const configSchema = z
     PASSWORD_RESET_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(1),
     PASSWORD_MIN_LENGTH: z.coerce.number().int().min(1).max(128).default(12),
     PASSWORD_MAX_LENGTH: z.coerce.number().int().min(1).max(128).default(128),
+    DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(8000),
+    RATE_LIMIT_IP_MULTIPLIER: z.coerce.number().int().min(1).max(100).default(1),
+    RESTRICTED_SIGNIN_PER_IP_PER_MINUTE: z.coerce.number().int().min(1).max(10000).default(20),
+    ROSTER_IMPORT_PER_HOST_PER_HOUR: z.coerce.number().int().min(1).max(10000).default(20),
+    ROSTER_MANUAL_PER_HOST_PER_HOUR: z.coerce.number().int().min(1).max(10000).default(120),
+    INVITATION_DISPATCH_PER_STATION_PER_HOUR: z.coerce.number().int().min(1).max(10000).default(6),
+    INVITATION_RESEND_PER_MEMBER_PER_HOUR: z.coerce.number().int().min(1).max(10000).default(10),
     CORS_ORIGINS: z
       .string()
       .default('http://localhost:3000')
@@ -65,6 +72,13 @@ const configSchema = z
       .pipe(z.array(validOrigin).min(1))
   })
   .superRefine((value, context) => {
+    if (value.APP_ENV === 'production' && value.RATE_LIMIT_IP_MULTIPLIER !== 1) {
+      context.addIssue({
+        code: 'custom',
+        message: 'RATE_LIMIT_IP_MULTIPLIER is allowed only outside production',
+        path: ['RATE_LIMIT_IP_MULTIPLIER']
+      });
+    }
     if (value.TRUSTED_PROXY === 'vercel' && !value.PROXY_SHARED_SECRET) {
       context.addIssue({
         code: 'custom',
@@ -173,6 +187,13 @@ export interface AppConfig {
   passwordResetTtlHours: number;
   passwordMinLength: number;
   passwordMaxLength: number;
+  dbStatementTimeoutMs: number;
+  rateLimitIpMultiplier: number;
+  restrictedSigninPerIpPerMinute: number;
+  rosterImportPerHostPerHour: number;
+  rosterManualPerHostPerHour: number;
+  invitationDispatchPerStationPerHour: number;
+  invitationResendPerMemberPerHour: number;
   corsOrigins: string[];
 }
 
@@ -226,6 +247,13 @@ export function loadConfig(source: unknown): AppConfig {
     passwordResetTtlHours: parsed.PASSWORD_RESET_TTL_HOURS,
     passwordMinLength: parsed.PASSWORD_MIN_LENGTH,
     passwordMaxLength: parsed.PASSWORD_MAX_LENGTH,
+    dbStatementTimeoutMs: parsed.DB_STATEMENT_TIMEOUT_MS,
+    rateLimitIpMultiplier: parsed.RATE_LIMIT_IP_MULTIPLIER,
+    restrictedSigninPerIpPerMinute: parsed.RESTRICTED_SIGNIN_PER_IP_PER_MINUTE,
+    rosterImportPerHostPerHour: parsed.ROSTER_IMPORT_PER_HOST_PER_HOUR,
+    rosterManualPerHostPerHour: parsed.ROSTER_MANUAL_PER_HOST_PER_HOUR,
+    invitationDispatchPerStationPerHour: parsed.INVITATION_DISPATCH_PER_STATION_PER_HOUR,
+    invitationResendPerMemberPerHour: parsed.INVITATION_RESEND_PER_MEMBER_PER_HOUR,
     corsOrigins: parsed.CORS_ORIGINS
   };
 }

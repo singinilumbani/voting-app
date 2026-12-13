@@ -27,13 +27,15 @@ Host authentication uses the `host_session` HttpOnly cookie. Internal mode value
 | `POST` | `/api/v1/host/auth/change-password` | Host session | Password change |
 | `POST` | `/api/v1/host/auth/change-tier` | Host session | Temporary/long-term tier |
 | `POST` | `/api/v1/host/auth/export-data` | Host session | Account export |
-| `DELETE` | `/api/v1/host/auth/account` | Host session | Permanent account deletion |
+| `DELETE` | `/api/v1/host/auth/account` | Host session | Body `{ "confirm": "DELETE" }`; permanent account deletion |
 
 ## Host stations
 
 All station endpoints require `host_session` and ownership.
 
 Statuses: `DRAFT`, `OPEN`, `CLOSED`, `ARCHIVED`, `CANCELLED`.
+
+The public share-link path is `/s/:publicId` relative to `APP_BASE_URL`.
 
 | Method | Path | Request | Notes |
 | --- | --- | --- | --- |
@@ -116,6 +118,8 @@ Roster writes return `403 errors.roster.locked` outside `DRAFT`. Public Poll sta
 
 Dispatch and resend are allowed in `DRAFT` and `OPEN`, never in `CLOSED`.
 Tokens are never returned or logged.
+When a station or member limit is reached, these endpoints return HTTP 429 with
+`errors.dispatch.rate_limited` and no params.
 
 ## Cloudinary
 

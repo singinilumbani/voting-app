@@ -1,16 +1,27 @@
 # Backend documentation
 
-This directory contains the backend specification, developer guidance, API reference, prompt pack, audit, and implementation history.
+This directory contains the current backend contract, deployment guidance, security decisions, specification reconciliation, verification reports and implementation history.
 
-## Files
+## Current contract and operations
 
-- [DEVELOPMENT.md](./DEVELOPMENT.md) — install, run, build, typecheck, lint, test, and format commands for this backend.
-- [api.md](./api.md) — current legacy HTTP endpoints, authorization, request/response shapes, and error keys.
+- [api.md](./api.md) — current HTTP endpoints, authentication, request/response shapes and removed endpoints.
+- [DEPLOYMENT.md](./DEPLOYMENT.md) — complete environment variable matrix, secrets, provider setup and deployment checks.
+- [security-checklist.md](./security-checklist.md) — implemented security controls, limits, privacy rules and operational boundaries.
+- [error-keys.md](./error-keys.md) — generated message-key catalog with HTTP status, endpoints and params.
+- [DEVELOPMENT.md](./DEVELOPMENT.md) — install, run, build, typecheck, lint, test and format commands.
+
+## Ambiguity and specification reconciliation
+
+- [Backend_ambiguities.md](./Backend_ambiguities.md) — ambiguity register with Status and Resolution columns.
+- [ambiguities-resolved.md](./ambiguities-resolved.md) — resolution map, implementation files and proof tests, plus the owner-action checklist.
+- [spec-discrepancies.md](./spec-discrepancies.md) — v3 copy discrepancies and suggested final-state wording.
+- [project-specification.md](./project-specification.md) — retained v3 copy; it is not edited by reconciliation.
+- [spec-sync/v4-delta.md](./spec-sync/v4-delta.md) — authoritative v4 delta for sync decisions.
+
+## Evidence and history
+
+- [verification/](./verification/) — targeted runtime, hash, proxy, database and load-test reports.
+- [implementation-log/](./implementation-log/) — module, sync and FIX implementation records.
+- [build-prompts/](./build-prompts/) — historical and current build prompts.
 - [runtime-spike.md](./runtime-spike.md) — Express compatibility check in Node and Wrangler's local Workers runtime.
 - [legacy-audit.md](./legacy-audit.md) — read-only inventory and gap analysis of the original applications.
-- [project-specification.md](./project-specification.md) — the product specification; retained as supplied.
-
-## Folders
-
-- [build-prompts/](./build-prompts/) — modular prompts for the backend build.
-- [implementation-log/](./implementation-log/) — one implementation record per project module, including the M0 audit, M1 tooling, and M2 backend skeleton.

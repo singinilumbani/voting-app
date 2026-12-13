@@ -31,6 +31,13 @@ function config(keys: AppConfig['emailProviderKeys']): AppConfig {
     passwordMinLength: 12,
     passwordMaxLength: 128,
     corsOrigins: ['http://localhost:3000'],
+    dbStatementTimeoutMs: 8000,
+    rateLimitIpMultiplier: 1,
+    restrictedSigninPerIpPerMinute: 20,
+    rosterImportPerHostPerHour: 20,
+    rosterManualPerHostPerHour: 120,
+    invitationDispatchPerStationPerHour: 6,
+    invitationResendPerMemberPerHour: 10,
     cloudinaryEnvPrefix: 'dev',
     emailPayloadSecret: 'email-payload-secret-at-least-32-characters',
     emailProviderKeys: keys
