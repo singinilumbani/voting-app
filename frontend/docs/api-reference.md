@@ -27,13 +27,15 @@ Host authentication uses the `host_session` HttpOnly cookie. Internal mode value
 | `POST` | `/api/v1/host/auth/change-password` | Host session | Password change |
 | `POST` | `/api/v1/host/auth/change-tier` | Host session | Temporary/long-term tier |
 | `POST` | `/api/v1/host/auth/export-data` | Host session | Account export |
-| `DELETE` | `/api/v1/host/auth/account` | Host session | Permanent account deletion |
+| `DELETE` | `/api/v1/host/auth/account` | Host session | Body `{ "confirm": "DELETE" }`; permanent account deletion |
 
 ## Host stations
 
 All station endpoints require `host_session` and ownership.
 
 Statuses: `DRAFT`, `OPEN`, `CLOSED`, `ARCHIVED`, `CANCELLED`.
+
+The public share-link path is `/s/:publicId` relative to `APP_BASE_URL`.
 
 | Method | Path | Request | Notes |
 | --- | --- | --- | --- |
@@ -50,10 +52,48 @@ Statuses: `DRAFT`, `OPEN`, `CLOSED`, `ARCHIVED`, `CANCELLED`.
 | `DELETE` | `/api/v1/host/stations/:stationId/candidates/:candidateId` | None | DRAFT |
 | `PUT` | `/api/v1/host/stations/:stationId/voting-config` | `{ startMode, startsAt?, durationMinutes? }` | DRAFT |
 | `POST` | `/api/v1/host/stations/:stationId/launch` | None | DRAFT launch |
-| `POST` | `/api/v1/host/stations/:stationId/start-voting` | First `{}`, then `{ "confirm": true }` | Warning includes unsent invitation count |
+| `POST` | `/api/v1/host/stations/:stationId/start-voting` | No body/`{}` returns warning; `{ "confirm": true }` opens | Warning includes unsent invitation count |
+| `DELETE` | `/api/v1/host/stations/:stationId` | None | DRAFT only; transactionally deletes station-owned records and attempts Cloudinary prefix purge |
 | `POST` | `/api/v1/host/stations/:stationId/cancel` | `{ confirm?: "CANCEL" }` | OPEN cancellation requires confirmation |
 
 Opening Restricted stations requires a title, at least one category with two candidates, and at least one roster member.
+
+`DELETE /api/v1/host/stations/:stationId`
+
+- Auth: host session and station ownership
+- Allowed only when `status === DRAFT`
+- Success: `204`
+- Non-DRAFT: `409 errors.station.delete_only_draft`
+- Transaction deletes station-owned candidates, categories, roster members, votes, device records, activity, email jobs and the station
+- Cloudinary prefix purge is attempted first and failures do not block database deletion
+
+Before confirmation, `POST /api/v1/host/stations/:stationId/start-voting` with `{}` returns:
+
+```json
+{
+  "requiresConfirmation": true,
+  "warningKey": "warnings.station.pending_invitations",
+  "pendingCount": 250,
+  "unsentCount": 250
+}
+```
+
+Confirm with exactly `{ "confirm": true }`. Confirmation opens or schedules the station and returns:
+
+```json
+{ "requiresConfirmation": false, "station": "StationDto" }
+```
+
+Opening rejects an empty Restricted roster with `400 errors.station.roster_required` and incomplete categories/candidates with `400 errors.station.ballot_incomplete`.
+
+## Activity log
+
+The activity-log `eventType` enum contains only the event types the backend writes:
+
+- `CANDIDATE_ADDED`
+- `CANDIDATE_EDITED`
+
+Station deletion and draft/category/candidate lifecycle do not create approval or registration events.
 
 ## Restricted roster
 
@@ -78,6 +118,8 @@ Roster writes return `403 errors.roster.locked` outside `DRAFT`. Public Poll sta
 
 Dispatch and resend are allowed in `DRAFT` and `OPEN`, never in `CLOSED`.
 Tokens are never returned or logged.
+When a station or member limit is reached, these endpoints return HTTP 429 with
+`errors.dispatch.rate_limited` and no params.
 
 ## Cloudinary
 
@@ -100,6 +142,8 @@ Candidate and logo promotion store public IDs only. The frontend constructs:
 - `ballot_card_thumb`: `c_fill,g_face,w_320,h_320,f_auto,q_auto:eco`
 - `ballot_card_placeholder`: `e_blur:1000,q_1,w_40`
 
+Staging assets older than 48 hours are purged daily. Election prefix purge is attempted for retention, DRAFT station deletion and account deletion; failure does not block database deletion and retries on a later run.
+
 ## Public station and voting
 
 | Method | Path | Auth | Request |
@@ -110,18 +154,24 @@ Candidate and logo promotion store public IDs only. The frontend constructs:
 | `GET` | `/api/v1/public/stations/:publicId/results` | Results mode dependent | None |
 
 Wrong Restricted email/token returns `401 errors.vote.invalidCredentials`. Five failures lock for 15 minutes; ten flag the member.
-Cast-vote rows contain no voter/device reference or timestamp.
+Cast-vote rows contain no voter/device reference or timestamp and no ballot-group ID. Abstentions are represented as null-candidate rows.
 
 ## Analytics
 
 | Method | Path | Auth |
 | --- | --- | --- |
 | `GET` | `/api/v1/host/stations/:stationId/analytics/snapshot` | Host session |
-| `GET` | `/api/v1/host/stations/:stationId/analytics/audit` | Host session |
+| `GET` | `/api/v1/host/stations/:stationId/analytics/audit` | Host session; query `limit=500` max 500, `before=<ISO voted_at cursor>` | Station-wide check-in page |
 | `GET` | `/api/v1/host/stations/:stationId/analytics/export.csv` | Host session |
 
 Restricted turnout is ballots submitted divided by roster size. Restricted snapshots include `rosterSize`, `turnoutPercent`, and `invitationCounts: { sent, queued, failed, notSent }`.
 Public Poll counters remain unchanged. Audit reads only `has_voted` and `voted_at`; it never joins cast votes.
+
+Host analytics and public results use the same leader/tie helper. A candidate is `isLeader` when its count is highest; `isTie` is true when two or more candidates share the highest count above zero.
+
+Every category includes `abstainCount` and `abstainPercent`. Absent abstain selections contribute zero; when abstain is enabled, abstain counts are in the category denominator. Candidate percentages plus abstain percent sum to 100 unless no ballots exist, in which case percentages are 0.
+
+The audit endpoint never reads `cast_votes`. Results access tokens remain valid until the station is archived or purged; they have no separate expiry.
 
 ## Removed endpoints
 
