@@ -43,6 +43,31 @@ This checklist describes the backend beta protections, their boundaries, and ope
 
 ## Deployment checklist
 
+## Password hashing
+
+- Beta new passwords use `PASSWORD_HASH_ITERATIONS`, default 5,000, matching the report's largest local value with headroom for the Workers free-plan limit.
+- The OWASP target is `PASSWORD_HASH_TARGET_ITERATIONS=600000`. The gap is intentional while the backend remains on the free Workers plan.
+- Raising 600,000 iterations requires a paid Workers plan or another deployment plan with a higher CPU limit; it must be measured in staging first.
+- `PASSWORD_HASH_MAX_ITERATIONS` defaults to 5,000 and prevents a paid-plan setting from being accidentally applied beyond the free-plan-safe ceiling.
+- Verification reads the iteration count stored in `pbkdf2-sha256$iterations$salt$hash`.
+- Successful logins rehash stored hashes below the configured value once, silently skipping on failure. Rehashing cannot exceed the configured max.
+
+## Account lifecycle
+
+- Temporary accounts receive `purge_at` from a single account lifecycle calculation. Active stations keep it null; concluded stations set it to the latest conclusion time plus `RETENTION_DAYS`.
+- Temporary accounts that never launch a station are purged `ABANDONED_ACCOUNT_DAYS` after their last login/created anchor.
+- The 48-hour warning is the only warning source and reads `purge_at` directly.
+- Session lifetime is configurable by `SESSION_TTL_DAYS`, email verification by `EMAIL_VERIFICATION_TTL_HOURS`, and password reset by `PASSWORD_RESET_TTL_HOURS`.
+
+## Trusted proxy IP
+
+- `TRUSTED_PROXY=cloudflare` uses `CF-Connecting-IP` and ignores `X-Forwarded-For`.
+- `TRUSTED_PROXY=none` uses a validated socket address and ignores forwarded IP headers.
+- `TRUSTED_PROXY=vercel` trusts the first `X-Forwarded-For` value only when `x-proxy-secret` matches `PROXY_SHARED_SECRET` using constant-time comparison; otherwise it falls back to `CF-Connecting-IP` or `unknown`.
+- `PROXY_SHARED_SECRET` is required and must be at least 32 characters in Vercel mode.
+- Password length uses `PASSWORD_MIN_LENGTH` and `PASSWORD_MAX_LENGTH`, with defaults 12 and 128.
+- Duplicate username/email signup still returns generic HTTP 409 as an accepted beta risk. Production email verification may revisit stronger enumeration resistance.
+
 - Set strong, private `TOKEN_HMAC_SECRET` and `SESSION_SECRET` values (at least 32 characters), `COOKIE_DOMAIN` as appropriate, and an exact allowlist in `CORS_ORIGINS`.
 - Ensure the `STRICT_RATE_LIMITER` and `LOOSE_RATE_LIMITER` namespace IDs in [wrangler.toml](../wrangler.toml) are unique in the Cloudflare account before deployment.
 - Apply the generated migration that creates `rate_limit_counters` to databases used by local/non-Workers runtimes.

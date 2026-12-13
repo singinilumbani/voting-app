@@ -7,6 +7,7 @@ import {
   castVotes,
   categories,
   deviceRecords,
+  emailJobs,
   emailVerificationTokens,
   passwordResetTokens,
   payments,
@@ -16,6 +17,7 @@ import {
   users
 } from '../db/schema/index.js';
 import type { HostAuthRepositoryPort } from '../services/host-auth.repository.js';
+import { computePurgeAt } from '../services/account-lifecycle.js';
 
 export class HostAuthRepository extends BaseRepository implements HostAuthRepositoryPort {
   private constructor(
@@ -27,6 +29,42 @@ export class HostAuthRepository extends BaseRepository implements HostAuthReposi
 
   static fromClient(client: DbClient): HostAuthRepository {
     return new HostAuthRepository(client.db, client.withTransaction);
+  }
+
+  async listStationsForPurge(hostId: string) {
+    return this.db
+      .select({
+        status: pollingStations.status,
+        isLaunched: pollingStations.isLaunched,
+        closedAt: pollingStations.closedAt,
+        createdAt: pollingStations.createdAt
+      })
+      .from(pollingStations)
+      .where(eq(pollingStations.hostId, hostId));
+  }
+
+  async recomputePurgeAt(
+    hostId: string,
+    now: Date,
+    options: { retentionDays: number; abandonedAccountDays: number }
+  ): Promise<void> {
+    const user = await this.findUserById(hostId);
+    if (!user) return;
+    const stations = await this.listStationsForPurge(hostId);
+    const purgeAt = computePurgeAt(
+      {
+        accountType: user.accountType,
+        lastLoginAt: user.lastLoginAt,
+        createdAt: user.createdAt
+      },
+      stations,
+      {
+        retentionDays: options.retentionDays,
+        abandonedAccountDays: options.abandonedAccountDays
+      },
+      now
+    );
+    await this.updateUser(hostId, { purgeAt });
   }
 
   withTransaction<T>(operation: (repository: HostAuthRepositoryPort) => Promise<T>): Promise<T> {
@@ -250,13 +288,10 @@ export class HostAuthRepository extends BaseRepository implements HostAuthReposi
         : [];
       const categoryIds = ownedCategories.map((category) => category.id);
 
-      await transactionRepository.db
-        .update(activityLog)
-        .set({ actorUserId: null })
-        .where(eq(activityLog.actorUserId, hostId));
       await transactionRepository.db.delete(payments).where(eq(payments.hostId, hostId));
 
       if (stationIds.length) {
+        await transactionRepository.db.delete(emailJobs).where(inArray(emailJobs.stationId, stationIds));
         await transactionRepository.db
           .delete(activityLog)
           .where(inArray(activityLog.pollingStationId, stationIds));

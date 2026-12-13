@@ -13,9 +13,7 @@ import { EmailDeliveryError, type EmailService } from './email.service.js';
 import type { PasswordHasher } from './password-hasher.js';
 import type { RateLimiter } from './rate-limiter.js';
 import type { CloudinaryService } from './cloudinary.service.js';
-
-const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
-const TOKEN_LIFETIME_MS = 60 * 60 * 1000;
+import { computePurgeAt } from './account-lifecycle.js';
 
 export interface SignupInput {
   username: string;
@@ -42,7 +40,21 @@ export interface AuthenticatedHost {
 }
 
 export interface HostAuthServiceDependencies {
-  config: Pick<AppConfig, 'appBaseUrl' | 'passwordHashIterations' | 'enableEmailVerification' | 'retentionDays'>;
+  config: Pick<
+    AppConfig,
+    | 'appBaseUrl'
+    | 'passwordHashIterations'
+    | 'passwordHashTargetIterations'
+    | 'passwordHashMaxIterations'
+    | 'enableEmailVerification'
+    | 'retentionDays'
+    | 'abandonedAccountDays'
+    | 'sessionTtlDays'
+    | 'emailVerificationTtlHours'
+    | 'passwordResetTtlHours'
+    | 'passwordMinLength'
+    | 'passwordMaxLength'
+  >;
   passwordHasher: PasswordHasher;
   emailService: EmailService;
   rateLimiter: RateLimiter;
@@ -60,8 +72,18 @@ export class HostAuthService {
     this.now = dependencies.now ?? (() => new Date());
   }
 
+  private validatePassword(password: string): void {
+    if (
+      password.length < this.dependencies.config.passwordMinLength ||
+      password.length > this.dependencies.config.passwordMaxLength
+    ) {
+      throw new AppError(MESSAGE_KEYS.errors.validation, 400);
+    }
+  }
+
   async signup(input: SignupInput): Promise<AuthResult> {
     const now = this.now();
+    this.validatePassword(input.password);
     const passwordHash = await this.dependencies.passwordHasher.hash(input.password);
     const username = input.username.trim().toLowerCase();
     const email = input.email.trim().toLowerCase();
@@ -85,9 +107,19 @@ export class HostAuthService {
           plan: 'FREE',
           lastLoginAt: this.dependencies.config.enableEmailVerification ? null : now,
           emailVerifiedAt: null,
-          purgeAt: input.accountType === 'TEMPORARY'
-            ? addDays(now, this.dependencies.config.retentionDays)
-            : null
+          purgeAt: computePurgeAt(
+            {
+              accountType: input.accountType,
+              lastLoginAt: now,
+              createdAt: now
+            },
+            [],
+            {
+              retentionDays: this.dependencies.config.retentionDays,
+              abandonedAccountDays: this.dependencies.config.abandonedAccountDays
+            },
+            now
+          )
         });
         if (!user) {
           throw new AppError('errors.internal', 500);
@@ -97,6 +129,10 @@ export class HostAuthService {
           return { user, sessionToken: undefined };
         }
         return { user, sessionToken: await this.createSession(repository, user.id, now) };
+      });
+      await this.repository.recomputePurgeAt(created.user.id, now, {
+        retentionDays: this.dependencies.config.retentionDays,
+        abandonedAccountDays: this.dependencies.config.abandonedAccountDays
       });
     } catch (error) {
       throw mapUniqueConflict(error);
@@ -142,6 +178,24 @@ export class HostAuthService {
       throw new UnauthorizedError(MESSAGE_KEYS.errors.hostAuth.invalidCredentials);
     }
 
+    const storedIterations = this.dependencies.passwordHasher.iterationsFor?.(user.passwordHash);
+    const effectiveIterations = Math.min(
+      this.dependencies.config.passwordHashIterations,
+      this.dependencies.config.passwordHashMaxIterations
+    );
+    if (
+      storedIterations !== undefined &&
+      storedIterations < effectiveIterations &&
+      effectiveIterations <= this.dependencies.config.passwordHashMaxIterations
+    ) {
+      try {
+        const upgradedHash = await this.dependencies.passwordHasher.hash(password);
+        await this.repository.updateUser(user.id, { passwordHash: upgradedHash });
+      } catch {
+        // Rehash is best-effort; the successful login remains valid.
+      }
+    }
+
     const now = this.now();
     const { updated, sessionToken } = await this.repository.withTransaction(async (repository) => {
       const updatedUser = await repository.updateUser(user.id, {
@@ -157,6 +211,10 @@ export class HostAuthService {
         updated: updatedUser,
         sessionToken: await this.createSession(repository, user.id, now)
       };
+    });
+    await this.repository.recomputePurgeAt(user.id, now, {
+      retentionDays: this.dependencies.config.retentionDays,
+      abandonedAccountDays: this.dependencies.config.abandonedAccountDays
     });
     return { host: toHostProfile(updated), sessionToken };
   }
@@ -205,7 +263,9 @@ export class HostAuthService {
     await this.repository.createResetToken({
       userId: user.id,
       tokenHash,
-      expiresAt: new Date(now.getTime() + TOKEN_LIFETIME_MS)
+      expiresAt: new Date(
+        now.getTime() + this.dependencies.config.passwordResetTtlHours * 60 * 60 * 1000
+      )
     });
     try {
       await this.dependencies.emailService.send('host.reset_password', user.email, {
@@ -220,6 +280,7 @@ export class HostAuthService {
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
+    this.validatePassword(newPassword);
     const bytes = decodeOpaqueToken(token);
     if (!bytes) {
       throw new AppError(MESSAGE_KEYS.errors.hostAuth.resetTokenInvalid, 400);
@@ -337,6 +398,7 @@ export class HostAuthService {
     newPassword: string,
     currentSessionId: string
   ): Promise<void> {
+    this.validatePassword(newPassword);
     const user = await this.requireUser(hostId);
     if (!(await this.dependencies.passwordHasher.verify(currentPassword, user.passwordHash))) {
       throw new UnauthorizedError(MESSAGE_KEYS.errors.hostAuth.currentPasswordInvalid);
@@ -361,12 +423,11 @@ export class HostAuthService {
     if (user.accountType === 'LONG_TERM' && accountType === 'TEMPORARY' && confirm !== 'DELETE') {
       throw new AppError(MESSAGE_KEYS.errors.hostAuth.tierDowngradeConfirmationRequired, 400);
     }
+    const now = this.now();
     const purgeAt =
       accountType === 'LONG_TERM'
         ? null
-        : user.accountType === 'TEMPORARY'
-          ? user.purgeAt
-          : addDays(this.now(), this.dependencies.config.retentionDays);
+        : addDays(now, this.dependencies.config.retentionDays);
     const updated = await this.repository.updateUser(hostId, {
       accountType,
       purgeAt,
@@ -375,8 +436,20 @@ export class HostAuthService {
     if (!updated) {
       throw new UnauthorizedError();
     }
+    await this.repository.recomputePurgeAt(hostId, now, {
+      retentionDays: this.dependencies.config.retentionDays,
+      abandonedAccountDays: this.dependencies.config.abandonedAccountDays
+    });
+    if (accountType === 'TEMPORARY') {
+      const recomputed = await this.requireUser(hostId);
+      if (!recomputed.purgeAt || recomputed.purgeAt.getTime() < addDays(now, this.dependencies.config.retentionDays).getTime()) {
+        await this.repository.updateUser(hostId, {
+          purgeAt: addDays(now, this.dependencies.config.retentionDays)
+        });
+      }
+    }
 
-    return toHostProfile(updated);
+    return toHostProfile(await this.requireUser(hostId));
   }
 
   async exportData(hostId: string): Promise<Record<string, unknown>> {
@@ -415,7 +488,10 @@ export class HostAuthService {
     await this.repository.createVerificationToken({
       userId,
       tokenHash: await sha256Hex(token),
-      expiresAt: new Date(now.getTime() + TOKEN_LIFETIME_MS)
+      expiresAt: new Date(
+        now.getTime() +
+          this.dependencies.config.emailVerificationTtlHours * 60 * 60 * 1000
+      )
     });
     await this.dependencies.emailService.send('host.verify_email', email, {
       link: this.createLink('verify-email', token)
@@ -432,7 +508,9 @@ export class HostAuthService {
     const session = await repository.createSession({
       userId,
       tokenHash: await sha256Hex(token),
-      expiresAt: new Date(now.getTime() + SESSION_LIFETIME_MS)
+      expiresAt: new Date(
+        now.getTime() + this.dependencies.config.sessionTtlDays * 24 * 60 * 60 * 1000
+      )
     });
     if (!session) {
       throw new AppError('errors.internal', 500);

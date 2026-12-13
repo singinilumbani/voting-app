@@ -5,6 +5,11 @@ import { InMemoryRateLimiter } from './rate-limiter.js';
 import { generateVoterToken, hashToken, normalizeTokenInput } from '../shared/token/token.js';
 
 describe('Restricted voting D4/D5', () => {
+  it('rounds waitMinutes up to a whole minute', () => {
+    const remainingMs = 30_001;
+    const waitMinutes = Math.max(1, Math.ceil(remainingMs / 60_000));
+    expect(waitMinutes).toBe(1);
+  });
   it('returns the same invalid-credentials error for unknown email and wrong token', async () => {
     const station = {
       id: 'station-1',

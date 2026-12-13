@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { BaseRepository } from '../db/base.repository.js';
 import type { DbClient, DatabaseExecutor } from '../db/client.js';
 import {
@@ -9,6 +9,13 @@ import {
   registeredVoters
 } from '../db/schema/index.js';
 import type { StationRepositoryPort } from '../services/station.repository.js';
+import { users } from '../db/schema/users.js';
+import { computePurgeAt } from '../services/account-lifecycle.js';
+import {
+  castVotes,
+  deviceRecords,
+  emailJobs
+} from '../db/schema/index.js';
 
 export class StationRepository extends BaseRepository implements StationRepositoryPort {
   private constructor(
@@ -184,5 +191,80 @@ export class StationRepository extends BaseRepository implements StationReposito
       .from(registeredVoters)
       .where(eq(registeredVoters.pollingStationId, stationId));
     return result?.count ?? 0;
+  }
+
+  async deleteDraftStation(hostId: string, stationId: string): Promise<boolean> {
+    return this.transaction(async (transaction) => {
+      const owned = await transaction
+        .select({ id: pollingStations.id })
+        .from(pollingStations)
+        .where(and(
+          eq(pollingStations.id, stationId),
+          eq(pollingStations.hostId, hostId),
+          eq(pollingStations.status, 'DRAFT')
+        ))
+        .limit(1);
+      if (owned.length === 0) return false;
+
+      await transaction.delete(emailJobs).where(eq(emailJobs.stationId, stationId));
+      await transaction.delete(activityLog).where(eq(activityLog.pollingStationId, stationId));
+      await transaction.delete(castVotes).where(eq(castVotes.pollingStationId, stationId));
+      await transaction.delete(deviceRecords).where(eq(deviceRecords.pollingStationId, stationId));
+      await transaction.delete(registeredVoters).where(eq(registeredVoters.pollingStationId, stationId));
+
+      const stationCategories = await transaction
+        .select({ id: categories.id })
+        .from(categories)
+        .where(eq(categories.pollingStationId, stationId));
+      if (stationCategories.length > 0) {
+        await transaction.delete(candidates).where(inArray(
+          candidates.categoryId,
+          stationCategories.map((category) => category.id)
+        ));
+        await transaction.delete(categories).where(eq(categories.pollingStationId, stationId));
+      }
+      await transaction.delete(pollingStations).where(eq(pollingStations.id, stationId));
+      return true;
+    });
+  }
+
+  async recomputeTemporaryPurgeAt(
+    hostId: string,
+    now: Date,
+    options: { retentionDays: number; abandonedAccountDays: number }
+  ): Promise<void> {
+    const [user] = await this.db
+      .select({
+        accountType: users.accountType,
+        lastLoginAt: users.lastLoginAt,
+        createdAt: users.createdAt
+      })
+      .from(users)
+      .where(eq(users.id, hostId))
+      .limit(1);
+    if (!user || user.accountType !== 'TEMPORARY') return;
+    const stations = await this.db
+      .select({
+        status: pollingStations.status,
+        isLaunched: pollingStations.isLaunched,
+        closedAt: pollingStations.closedAt,
+        createdAt: pollingStations.createdAt
+      })
+      .from(pollingStations)
+      .where(eq(pollingStations.hostId, hostId));
+    const purgeAt = computePurgeAt(
+      {
+        accountType: user.accountType,
+        lastLoginAt: user.lastLoginAt,
+        createdAt: user.createdAt
+      },
+      stations,
+      options,
+      now
+    );
+    await this.db
+      .update(users)
+      .set({ purgeAt })
+      .where(eq(users.id, hostId));
   }
 }

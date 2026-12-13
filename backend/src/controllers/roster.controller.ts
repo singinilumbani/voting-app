@@ -102,19 +102,19 @@ function authenticatedHost(response: Response) {
 function param(request: Parameters<RequestHandler>[0], key: string): string {
   const value = request.params[key];
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ValidationError({ reason: 'errors.validation' });
+    throw new ValidationError({ reason: 'errors.validation.failed' });
   }
   return value;
 }
 
 function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
   const result = schema.safeParse(body);
-  if (!result.success) throw new ValidationError({ reason: 'errors.validation' });
+  if (!result.success) throw new ValidationError({ reason: 'errors.validation.failed' });
   return result.data;
 }
 
 function parseQuery<T extends z.ZodType>(schema: T, query: unknown): z.infer<T> {
   const result = schema.safeParse(query);
-  if (!result.success) throw new ValidationError({ reason: 'errors.validation' });
+  if (!result.success) throw new ValidationError({ reason: 'errors.validation.failed' });
   return result.data;
 }

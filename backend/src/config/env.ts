@@ -23,7 +23,11 @@ const configSchema = z
         'COOKIE_DOMAIN must be a parent domain hostname without a scheme or path'
       )
       .default(''),
+    TRUSTED_PROXY: z.enum(['none', 'cloudflare', 'vercel']).default('cloudflare'),
+    PROXY_SHARED_SECRET: z.string().min(32).optional(),
     PASSWORD_HASH_ITERATIONS: z.coerce.number().int().min(1).default(5_000),
+    PASSWORD_HASH_TARGET_ITERATIONS: z.coerce.number().int().min(1).default(600_000),
+    PASSWORD_HASH_MAX_ITERATIONS: z.coerce.number().int().min(1).default(5_000),
     ENABLE_EMAIL_VERIFICATION: z.preprocess(
       (value) => (value === 'true' ? true : value === 'false' ? false : value),
       z.boolean().default(false)
@@ -43,6 +47,12 @@ const configSchema = z
     PUBLIC_POLL_BALLOT_CEILING: z.coerce.number().int().min(1).default(2500),
     ROSTER_MAX_MEMBERS: z.coerce.number().int().min(1).max(50000).default(2500),
     RETENTION_DAYS: z.coerce.number().int().min(3).max(5).default(4),
+    ABANDONED_ACCOUNT_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    EMAIL_VERIFICATION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    PASSWORD_RESET_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(1),
+    PASSWORD_MIN_LENGTH: z.coerce.number().int().min(1).max(128).default(12),
+    PASSWORD_MAX_LENGTH: z.coerce.number().int().min(1).max(128).default(128),
     CORS_ORIGINS: z
       .string()
       .default('http://localhost:3000')
@@ -55,6 +65,27 @@ const configSchema = z
       .pipe(z.array(validOrigin).min(1))
   })
   .superRefine((value, context) => {
+    if (value.TRUSTED_PROXY === 'vercel' && !value.PROXY_SHARED_SECRET) {
+      context.addIssue({
+        code: 'custom',
+        message: 'PROXY_SHARED_SECRET is required when TRUSTED_PROXY=vercel',
+        path: ['PROXY_SHARED_SECRET']
+      });
+    }
+    if (value.PASSWORD_HASH_ITERATIONS > value.PASSWORD_HASH_MAX_ITERATIONS) {
+      context.addIssue({
+        code: 'custom',
+        message: 'PASSWORD_HASH_ITERATIONS must not exceed PASSWORD_HASH_MAX_ITERATIONS',
+        path: ['PASSWORD_HASH_ITERATIONS']
+      });
+    }
+    if (value.PASSWORD_MIN_LENGTH > value.PASSWORD_MAX_LENGTH) {
+      context.addIssue({
+        code: 'custom',
+        message: 'PASSWORD_MIN_LENGTH must not exceed PASSWORD_MAX_LENGTH',
+        path: ['PASSWORD_MIN_LENGTH']
+      });
+    }
     if (value.COOKIE_DOMAIN) {
       const domain = value.COOKIE_DOMAIN.replace(/^\./u, '').toLowerCase();
       const appHost = new URL(value.APP_BASE_URL).hostname.toLowerCase();
@@ -115,7 +146,11 @@ export interface AppConfig {
   port: number;
   appBaseUrl: string;
   cookieDomain: string;
+  trustedProxy: 'none' | 'cloudflare' | 'vercel';
+  proxySharedSecret?: string;
   passwordHashIterations: number;
+  passwordHashTargetIterations: number;
+  passwordHashMaxIterations: number;
   enableEmailVerification: boolean;
   emailProvider: 'console' | 'brevo';
   brevoApiKey?: string;
@@ -132,6 +167,12 @@ export interface AppConfig {
   publicPollBallotCeiling: number;
   rosterMaxMembers: number;
   retentionDays: number;
+  abandonedAccountDays: number;
+  sessionTtlDays: number;
+  emailVerificationTtlHours: number;
+  passwordResetTtlHours: number;
+  passwordMinLength: number;
+  passwordMaxLength: number;
   corsOrigins: string[];
 }
 
@@ -145,7 +186,13 @@ export function loadConfig(source: unknown): AppConfig {
     port: parsed.PORT,
     appBaseUrl: parsed.APP_BASE_URL,
     cookieDomain: parsed.COOKIE_DOMAIN,
+    trustedProxy: parsed.TRUSTED_PROXY,
+    ...(parsed.PROXY_SHARED_SECRET === undefined
+      ? {}
+      : { proxySharedSecret: parsed.PROXY_SHARED_SECRET }),
     passwordHashIterations: parsed.PASSWORD_HASH_ITERATIONS,
+    passwordHashTargetIterations: parsed.PASSWORD_HASH_TARGET_ITERATIONS,
+    passwordHashMaxIterations: parsed.PASSWORD_HASH_MAX_ITERATIONS,
     enableEmailVerification: parsed.ENABLE_EMAIL_VERIFICATION,
     emailProvider: parsed.EMAIL_PROVIDER,
     ...(parsed.BREVO_API_KEY === undefined ? {} : { brevoApiKey: parsed.BREVO_API_KEY }),
@@ -173,6 +220,12 @@ export function loadConfig(source: unknown): AppConfig {
     publicPollBallotCeiling: parsed.PUBLIC_POLL_BALLOT_CEILING,
     rosterMaxMembers: parsed.ROSTER_MAX_MEMBERS,
     retentionDays: parsed.RETENTION_DAYS,
+    abandonedAccountDays: parsed.ABANDONED_ACCOUNT_DAYS,
+    sessionTtlDays: parsed.SESSION_TTL_DAYS,
+    emailVerificationTtlHours: parsed.EMAIL_VERIFICATION_TTL_HOURS,
+    passwordResetTtlHours: parsed.PASSWORD_RESET_TTL_HOURS,
+    passwordMinLength: parsed.PASSWORD_MIN_LENGTH,
+    passwordMaxLength: parsed.PASSWORD_MAX_LENGTH,
     corsOrigins: parsed.CORS_ORIGINS
   };
 }

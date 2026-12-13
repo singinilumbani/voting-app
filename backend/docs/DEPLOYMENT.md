@@ -1,15 +1,37 @@
 # Deployment
 
+## Trusted proxy secret
+
+Generate a private 32-character-or-longer shared secret. Store it as `PROXY_SHARED_SECRET` in the Worker:
+
+```powershell
+pnpm exec wrangler secret put PROXY_SHARED_SECRET
+```
+
+Set `TRUSTED_PROXY=vercel` only when the frontend rewrite adds `x-proxy-secret` from a server-only environment variable and strips client-supplied copies. The backend requires the secret to be at least 32 characters.
+
+
 ## Environment variables
 
 | Variable | Default | Validation |
 | --- | --- | --- |
 | `RETENTION_DAYS` | `4` | Integer 3–5 |
+| `ABANDONED_ACCOUNT_DAYS` | `30` | Integer 1–365 |
+| `SESSION_TTL_DAYS` | `30` | Integer 1–365 |
+| `EMAIL_VERIFICATION_TTL_HOURS` | `24` | Integer 1–168 |
+| `PASSWORD_RESET_TTL_HOURS` | `1` | Integer 1–168 |
+| `PASSWORD_MIN_LENGTH` | `12` | Integer 1–128 |
+| `PASSWORD_MAX_LENGTH` | `128` | Integer 1–128 |
+| `PASSWORD_HASH_ITERATIONS` | `5000` | Beta new-hash work factor; must not exceed the max |
+| `PASSWORD_HASH_TARGET_ITERATIONS` | `600000` | OWASP target for PBKDF2-HMAC-SHA256 |
+| `PASSWORD_HASH_MAX_ITERATIONS` | `5000` | Free-plan safety ceiling; raise only with a paid-plan CPU decision |
 | `ROSTER_MAX_MEMBERS` | `2500` | Integer 1–50000 |
 | `EMAIL_PROVIDER_KEYS` | `[]` | JSON array of provider key objects |
 | `EMAIL_PAYLOAD_SECRET` | none | Private string, at least 32 characters |
 | `CLOUDINARY_ENV_PREFIX` | `dev` locally or `prod` in production | `dev` or `prod` |
 | `CLOUDINARY_UPLOAD_FOLDER` | `voting-app` | Asset folder root |
+| `TRUSTED_PROXY` | `cloudflare` | `none`, `cloudflare`, or `vercel` |
+| `PROXY_SHARED_SECRET` | none | Required, at least 32 characters, only in `vercel` mode |
 
 ## Email provider secret
 
@@ -60,3 +82,5 @@ Create named transformations:
 - `ballot_card_placeholder`: `e_blur:1000,q_1,w_40`
 
 Set `CLOUDINARY_ENV_PREFIX=dev` for development or `prod` for official environments. `CLOUDINARY_UPLOAD_FOLDER` remains `voting-app`.
+
+The Cloudinary Admin API is rate-limited. Prefix purge and folder deletion should use small batches, stop on API failure, and retry on the next scheduled retention/account-lifecycle run. Do not call prefix purge as a blocking database transaction.

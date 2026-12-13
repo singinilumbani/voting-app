@@ -30,6 +30,58 @@ const validSignup = {
 };
 
 describe('HostAuthService', () => {
+  it('hashes and verifies legacy iteration counts', async () => {
+    for (const iterations of [1_000, 5_000, 10_000]) {
+      const hasher = new Pbkdf2PasswordHasher(iterations);
+      const hash = await hasher.hash('AValidPassword123!');
+      expect(hash.startsWith(`pbkdf2-sha256$${iterations}$`)).toBe(true);
+      expect(await hasher.verify('AValidPassword123!', hash)).toBe(true);
+      expect(await hasher.verify('WrongPassword123!', hash)).toBe(false);
+    }
+  });
+
+  it('upgrades only after successful login and never on wrong password', async () => {
+    const low = createContext(false, 1_000);
+    await low.service.signup(validSignup);
+    let user = await low.repository.findUserByUsername('hostone');
+    expect(user?.passwordHash.startsWith('pbkdf2-sha256$1000$')).toBe(true);
+
+    await expect(low.service.login('hostone', 'WrongPassword123!', '192.0.2.25'))
+      .rejects.toBeInstanceOf(Error);
+    user = await low.repository.findUserByUsername('hostone');
+    expect(user?.passwordHash.startsWith('pbkdf2-sha256$1000$')).toBe(true);
+
+    const target = createContext(false, 5_000);
+    await target.service.signup(validSignup);
+    const lowHasher = new Pbkdf2PasswordHasher(1_000);
+    const legacyHash = await lowHasher.hash(validSignup.password);
+    const targetUser = await target.repository.findUserByUsername('hostone');
+    if (!targetUser) throw new Error('missing test user');
+    await target.repository.updateUser(targetUser.id, { passwordHash: legacyHash });
+    await target.service.login('hostone', validSignup.password, '192.0.2.26');
+    const upgradedUser = await target.repository.findUserByUsername('hostone');
+    expect(upgradedUser?.passwordHash.startsWith('pbkdf2-sha256$5000$')).toBe(true);
+  });
+
+  it('does not downgrade or rehash a stored hash above the configured maximum', async () => {
+    const context = createContext(false, 5_000);
+    await context.service.signup(validSignup);
+    const highHasher = new Pbkdf2PasswordHasher(600_000);
+    const highHash = await highHasher.hash(validSignup.password);
+    const user = await context.repository.findUserByUsername('hostone');
+    if (!user) throw new Error('missing test user');
+    await context.repository.updateUser(user.id, { passwordHash: highHash });
+    await context.service.login('hostone', validSignup.password, '192.0.2.27');
+    const after = await context.repository.findUserByUsername('hostone');
+    expect(after?.passwordHash.startsWith('pbkdf2-sha256$600000$')).toBe(true);
+  });
+
+  it('requires exact DELETE confirmation before account deletion', async () => {
+    const context = createContext(false);
+    await expect(context.service.deleteAccount('host-1', 'delete')).rejects.toMatchObject({
+      statusCode: 400
+    });
+  });
   it('signs up a temporary host with a session and purge deadline', async () => {
     const context = createContext(false);
     const result = await context.service.signup(validSignup);
@@ -149,16 +201,30 @@ describe('HostAuthService', () => {
   });
 });
 
-function createContext(enableEmailVerification: boolean) {
+function createContext(enableEmailVerification: boolean, hashIterations = 1_000) {
   const usersById = new Map<string, User>();
   const sessionsById = new Map<string, Session>();
   const resetTokens = new Map<string, ResetToken>();
   const verificationTokens = new Map<string, VerificationToken>();
   const email = new MemoryEmailService();
-  const hasher = new Pbkdf2PasswordHasher(1_000);
+  const hasher = new Pbkdf2PasswordHasher(hashIterations);
   const now = () => new Date(fixedNow);
 
   const repository: HostAuthRepositoryPort = {
+    async listStationsForPurge() {
+      return [];
+    },
+    async recomputePurgeAt(hostId, now, options) {
+      const user = usersById.get(hostId);
+      if (user) {
+        usersById.set(hostId, {
+          ...user,
+          purgeAt: user.accountType === 'TEMPORARY'
+            ? new Date(now.getTime() + options.retentionDays * 24 * 60 * 60 * 1000)
+            : null
+        });
+      }
+    },
     async withTransaction<T>(operation: (repo: HostAuthRepositoryPort) => Promise<T>) {
       return operation(repository);
     },
@@ -327,9 +393,17 @@ function createContext(enableEmailVerification: boolean) {
   const service = new HostAuthService(repository, {
     config: {
       appBaseUrl: 'https://api.example.test',
-      passwordHashIterations: 1_000,
+      passwordHashIterations: hashIterations,
+      passwordHashTargetIterations: 600_000,
+      passwordHashMaxIterations: Math.max(hashIterations, 5_000),
       enableEmailVerification,
-      retentionDays: 4
+      retentionDays: 4,
+      abandonedAccountDays: 30,
+      sessionTtlDays: 30,
+      emailVerificationTtlHours: 24,
+      passwordResetTtlHours: 1,
+      passwordMinLength: 12,
+      passwordMaxLength: 128
     },
     passwordHasher: hasher,
     emailService: email,

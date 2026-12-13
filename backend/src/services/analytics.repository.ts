@@ -34,7 +34,11 @@ export interface AnalyticsRepositoryPort {
   listCategories(stationId: string): Promise<AnalyticsCategory[]>;
   listCandidates(stationId: string): Promise<AnalyticsCandidate[]>;
   countVotesByCategory(stationId: string): Promise<AnalyticsVoteCount[]>;
-  listAuditRows(stationId: string, limit: number): Promise<AnalyticsAuditRow[]>;
+  listAuditRows(
+    stationId: string,
+    limit: number,
+    before?: string
+  ): Promise<AnalyticsAuditRow[]>;
 }
 
 export interface AnalyticsLeaderboardCandidate {
@@ -50,6 +54,8 @@ export interface AnalyticsLeaderboardCandidate {
 export interface AnalyticsCategoryLeaderboard {
   categoryId: string;
   title: string;
+  abstainCount: number;
+  abstainPercent: number;
   candidates: AnalyticsLeaderboardCandidate[];
   abstentions: number;
 }

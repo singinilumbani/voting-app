@@ -9,6 +9,7 @@ import { parsePasswordHash } from '@/shared/crypto/hash-formats.js';
 export interface PasswordHasher {
   hash(password: string): Promise<string>;
   verify(password: string, encodedHash: string): Promise<boolean>;
+  iterationsFor(encodedHash: string): number | undefined;
 }
 
 export class Pbkdf2PasswordHasher implements PasswordHasher {
@@ -46,6 +47,11 @@ export class Pbkdf2PasswordHasher implements PasswordHasher {
     const expected = base64urlDecode(parsed.value.hash);
     const actual = await derive(password, salt, parsed.value.iterations);
     return constantTimeEqual(actual, expected);
+  }
+
+  iterationsFor(encodedHash: string): number | undefined {
+    const parsed = parsePasswordHash(encodedHash);
+    return parsed.ok ? parsed.value.iterations : undefined;
   }
 }
 

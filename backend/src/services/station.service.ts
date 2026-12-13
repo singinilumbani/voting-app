@@ -15,6 +15,8 @@ export interface StationServiceDependencies {
     | 'cloudinaryCloudName'
     | 'cloudinaryUploadFolder'
     | 'cloudinaryEnvPrefix'
+    | 'retentionDays'
+    | 'abandonedAccountDays'
   >;
   now?: () => Date;
   randomBytes?: (size: number) => Uint8Array;
@@ -151,12 +153,18 @@ export class StationService {
       throw new NotFoundError('errors.station.category_not_found');
     }
     let cloudinaryPublicId: string | null = null;
-    const candidateUuid = crypto.randomUUID();
+    let candidateUuid = crypto.randomUUID();
     if (input.stagingPublicId) {
       if (!this.dependencies.cloudinary ||
           !this.dependencies.cloudinary.assertOwnsHostStagingPublicId(hostId, input.stagingPublicId)) {
         throw new AppError('errors.cloudinary.staging_prefix_invalid', 403);
       }
+      const stagingLeaf = input.stagingPublicId.split('/').at(-1);
+      if (!stagingLeaf ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(stagingLeaf)) {
+        throw new AppError('errors.cloudinary.staging_prefix_invalid', 403);
+      }
+      candidateUuid = stagingLeaf as typeof candidateUuid;
       const target = `${this.dependencies.config.cloudinaryEnvPrefix}/elections/${hostId}/${stationId}/candidates/${candidateUuid}`;
       try {
         cloudinaryPublicId = await this.dependencies.cloudinary.rename(input.stagingPublicId, target);
@@ -370,6 +378,10 @@ export class StationService {
     if (!updated) {
       throw new NotFoundError('errors.station.not_found');
     }
+    await this.repository.recomputeTemporaryPurgeAt(hostId, this.now(), {
+      retentionDays: this.dependencies.config.retentionDays,
+      abandonedAccountDays: this.dependencies.config.abandonedAccountDays
+    });
     return this.launchResult(updated);
   }
 
@@ -409,6 +421,10 @@ export class StationService {
     if (!updated) {
       throw new NotFoundError('errors.station.not_found');
     }
+    await this.repository.recomputeTemporaryPurgeAt(hostId, now, {
+      retentionDays: this.dependencies.config.retentionDays,
+      abandonedAccountDays: this.dependencies.config.abandonedAccountDays
+    });
     return { requiresConfirmation: false, station: updated };
   }
 
@@ -438,7 +454,29 @@ export class StationService {
     if (!updated) {
       throw new NotFoundError('errors.station.not_found');
     }
+    await this.repository.recomputeTemporaryPurgeAt(hostId, this.now(), {
+      retentionDays: this.dependencies.config.retentionDays,
+      abandonedAccountDays: this.dependencies.config.abandonedAccountDays
+    });
     return updated;
+  }
+
+  async deleteStation(hostId: string, stationId: string): Promise<void> {
+    const station = await this.requireOwned(hostId, stationId);
+    if (station.status !== 'DRAFT') {
+      throw new AppError('errors.station.delete_only_draft', 409);
+    }
+    if (this.dependencies.cloudinary) {
+      try {
+        await this.dependencies.cloudinary.deleteElectionAssets(hostId, stationId);
+      } catch {
+        // Cloudinary purge failures must not block station deletion.
+      }
+    }
+    const deleted = await this.repository.deleteDraftStation(hostId, stationId);
+    if (!deleted) {
+      throw new AppError('errors.station.delete_failed', 500);
+    }
   }
 
   async list(hostId: string, filter: 'All' | 'Active' | 'Scheduled' | 'Past', search = '') {

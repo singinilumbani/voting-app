@@ -5,8 +5,12 @@ import { AppError, UnauthorizedError, ValidationError } from '../core/app-error.
 import type { HostAuthService } from '../services/host-auth.service.js';
 import { MESSAGE_KEYS } from '../shared/messages.js';
 import { HOST_SESSION_COOKIE, readHostSessionCookie } from '../middleware/host-session.js';
+import { PASSWORD_POLICY } from '../shared/constants.js';
 
-const passwordSchema = z.string().min(12).max(256);
+const passwordSchema = z
+  .string()
+  .min(PASSWORD_POLICY.minimumLength)
+  .max(PASSWORD_POLICY.maximumLength);
 const signupSchema = z.object({
   username: z.string().regex(/^[A-Za-z0-9]{3,80}$/u),
   password: passwordSchema,
@@ -62,7 +66,7 @@ export class HostAuthController {
     const result = await this.serviceFor(response).login(
       input.username,
       input.password,
-      request.ip ?? 'unknown'
+      response.locals.clientIp ?? 'unknown'
     );
     response.setHeader('Set-Cookie', this.createSessionCookie(result.sessionToken));
     response.status(200).json({ host: result.host });
@@ -85,7 +89,7 @@ export class HostAuthController {
     const input = parseBody(forgotPasswordSchema, request.body);
     await this.serviceFor(response).forgotPassword(
       input.email.trim().toLowerCase(),
-      request.ip ?? 'unknown'
+      response.locals.clientIp ?? 'unknown'
     );
     response.status(202).json({ messageKey: MESSAGE_KEYS.status.hostAuth.passwordResetIfExists });
   };
@@ -177,7 +181,7 @@ export class HostAuthController {
       'HttpOnly',
       'Secure',
       'SameSite=Lax',
-      `Max-Age=${30 * 24 * 60 * 60}`
+      `Max-Age=${this.config.sessionTtlDays * 24 * 60 * 60}`
     ];
     if (this.config.cookieDomain) {
       parts.push(`Domain=${this.config.cookieDomain}`);

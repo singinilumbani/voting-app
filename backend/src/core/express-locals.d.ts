@@ -14,6 +14,7 @@ declare global {
       analyticsService?: AnalyticsService;
       rosterService?: RosterService;
       invitationService?: InvitationService;
+      clientIp?: string;
     }
   }
 }

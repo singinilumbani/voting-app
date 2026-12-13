@@ -1,4 +1,5 @@
 import { NotFoundError } from '../core/app-error.js';
+import { buildLeaderboardCandidates } from '../shared/analytics-leaderboard.js';
 import type {
   AnalyticsCategoryLeaderboard,
   AnalyticsRepositoryPort,
@@ -7,7 +8,6 @@ import type {
 } from './analytics.repository.js';
 
 const CACHE_TTL_MS = 2_000;
-const AUDIT_EVENT_LIMIT = 500;
 
 export class AnalyticsService {
   constructor(
@@ -66,31 +66,33 @@ export class AnalyticsService {
       const abstentions = ballotsBySelection.get(`${category.id}:ABSTAIN`) ?? 0;
       const totalCategoryBallots =
         candidateCounts.reduce((total, candidateCount) => total + candidateCount, 0) + abstentions;
-      const topCount = Math.max(0, ...candidateCounts);
-      const tiedForTop = candidateCounts.filter(
-        (candidateCount) => candidateCount === topCount
-      ).length;
+      const leaderboard = buildLeaderboardCandidates(
+        categoryCandidates.map((candidate, index) => ({
+          id: candidate.id,
+          name: candidate.name,
+          publicId: candidate.cloudinaryPublicId,
+          count: candidateCounts[index] ?? 0
+        })),
+        totalCategoryBallots
+      );
 
       return {
         categoryId: category.id,
         title: category.title,
         abstentions,
-        candidates: categoryCandidates.map((candidate, index) => {
-          const count = candidateCounts[index] ?? 0;
-          const isLeader = topCount > 0 && count === topCount;
-          return {
-            candidateId: candidate.id,
-            name: candidate.name,
-            publicId: candidate.cloudinaryPublicId,
-            count,
-            percentage:
-              totalCategoryBallots === 0
-                ? 0
-                : Number(((count / totalCategoryBallots) * 100).toFixed(2)),
-            isLeader,
-            isTie: isLeader && tiedForTop > 1
-          };
-        })
+        abstainCount: abstentions,
+        abstainPercent: totalCategoryBallots === 0
+          ? 0
+          : Number(((abstentions / totalCategoryBallots) * 100).toFixed(2)),
+        candidates: leaderboard.map((candidate) => ({
+          candidateId: candidate.candidateId,
+          name: candidate.name,
+          publicId: candidate.publicId,
+          count: candidate.count,
+          percentage: candidate.percentage,
+          isLeader: candidate.isLeader,
+          isTie: candidate.isTie
+        }))
       };
     });
     const abstentions = categoryResults.reduce((sum, category) => sum + category.abstentions, 0);
@@ -122,15 +124,23 @@ export class AnalyticsService {
     return snapshot;
   }
 
-  async audit(hostId: string, stationId: string) {
+  async audit(hostId: string, stationId: string, limit = 500, before?: string) {
     await this.requireOwnedStation(hostId, stationId);
-    const events = await this.repository.listAuditRows(stationId, AUDIT_EVENT_LIMIT);
+    const events = await this.repository.listAuditRows(
+      stationId,
+      Math.min(Math.max(1, limit), 500),
+      before
+    );
+    const nextBefore = events.length > 0
+      ? events[events.length - 1]?.votedAt.toISOString()
+      : null;
     return {
       events: events.map((event) => ({
         voterId: event.voterId,
         checkedInAt: event.votedAt
       })),
-      limit: AUDIT_EVENT_LIMIT
+      limit: Math.min(Math.max(1, limit), 500),
+      nextBefore
     };
   }
 

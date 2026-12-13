@@ -44,7 +44,7 @@ function authenticatedHost(response: Response) {
 function param(request: Parameters<RequestHandler>[0], key: string): string {
   const value = request.params[key];
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ValidationError({ reason: 'errors.validation' });
+    throw new ValidationError({ reason: 'errors.validation.failed' });
   }
   return value;
 }

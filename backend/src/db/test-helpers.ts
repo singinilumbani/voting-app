@@ -39,7 +39,13 @@ export async function createTestDatabase(): Promise<DbClient> {
     ...process.env,
     APP_ENV: 'test',
     DATABASE_URL: environment.DATABASE_URL,
-    DB_DRIVER: 'pg'
+    DB_DRIVER: 'pg',
+    PASSWORD_HASH_MAX_ITERATIONS: String(
+      Math.max(
+        5000,
+        Number(process.env.PASSWORD_HASH_ITERATIONS ?? 5000)
+      )
+    )
   });
   const client = await createNodePostgresDbClient(config);
 

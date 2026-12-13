@@ -17,6 +17,7 @@ import {
   users
 } from '../../db/schema/index.js';
 import type { JobsRepositoryPort, RetentionStation, StationTransition } from './jobs.types.js';
+import { computePurgeAt } from '../../services/account-lifecycle.js';
 
 const DEFAULT_BATCH_SIZE = 25;
 const DELETE_BATCH_SIZE = 100;
@@ -90,6 +91,43 @@ export class JobsRepository extends BaseRepository implements JobsRepositoryPort
         )
       )
       .returning({ id: pollingStations.id });
+  }
+
+  async recomputeTemporaryPurgeAt(
+    hostId: string,
+    now: Date,
+    options: { retentionDays: number; abandonedAccountDays: number }
+  ): Promise<void> {
+    const [account] = await this.db
+      .select({
+        accountType: users.accountType,
+        lastLoginAt: users.lastLoginAt,
+        createdAt: users.createdAt
+      })
+      .from(users)
+      .where(eq(users.id, hostId))
+      .limit(1);
+    if (!account || account.accountType !== 'TEMPORARY') return;
+    const stations = await this.db
+      .select({
+        status: pollingStations.status,
+        isLaunched: pollingStations.isLaunched,
+        closedAt: pollingStations.closedAt,
+        createdAt: pollingStations.createdAt
+      })
+      .from(pollingStations)
+      .where(eq(pollingStations.hostId, hostId));
+    const purgeAt = computePurgeAt(
+      {
+        accountType: account.accountType,
+        lastLoginAt: account.lastLoginAt,
+        createdAt: account.createdAt
+      },
+      stations,
+      options,
+      now
+    );
+    await this.db.update(users).set({ purgeAt }).where(eq(users.id, hostId));
   }
 
   async extendTemporaryPurgeAt(hostId: string, purgeAt: Date): Promise<void> {

@@ -1,5 +1,7 @@
 # Backend Build Prompts for GitHub Copilot (Agent Mode)
 
+> **Superseded by spec-sync/v4-delta.md:** M3-M14 legacy prompts below describe pre-v4 registration, statuses and PayChangu. Do not execute them for the v4 implementation; use the FIX/SYNC prompts and v4 delta instead.
+
 Malawian Digital Vote Hosting & Analytics Platform, based on Project Specification Version 3.0 (beta scope).
 
 This file has three jobs:
@@ -346,7 +348,7 @@ Requirements:
    - users: username (unique), password_hash, email (unique), account_type (TEMPORARY | LONG_TERM), plan (FREE | PAY_PER_USE | PREMIUM), last_login_at, email_verified_at, purge_at, created_at.
    - sessions and password_reset_tokens (hashed tokens, expiry, used_at).
    - polling_stations: public_id (unguessable short id used in links; the UUID stays internal), host_id, name, description, mode (PUBLIC_POLL | CLOSED_VOTE), status (DRAFT, REG_OPEN, REG_CLOSED, VOTE_OPEN, VOTE_CLOSED, ARCHIVED, CANCELLED), results_visibility (IMMEDIATE | CONCEALED), allow_abstain, mobile_only, voter_cap, is_launched, reg_starts_at, reg_ends_at, vote_starts_at, vote_ends_at, closed_at, created_at.
-   - categories (station, title, display_order) and candidates (category, name, cloudinary_image_url, created_at, updated_at).
+   - categories (station, title, display_order) and candidates (category, name, cloudinary_public_id, created_at, updated_at).
    - registered_voters (Closed Vote check-in table): station, full_name, phone_number (normalized, UNIQUE per station), approval_status (PENDING | APPROVED | REJECTED | REVOKED), rejection_reason, registration_attempts, blocked, token_hash, failed_attempts, locked_until, device_fingerprint_hash, client_device_uuid, ip_hash, flag_reason, has_voted, voted_at (stored truncated to the minute), registered_at, approved_at.
    - device_records (Public Poll): station, client_device_uuid (UNIQUE per station), device_fingerprint_hash, has_voted.
    - cast_votes: id (random UUID), polling_station_id, category_id, candidate_id (nullable, null means Abstain). NO voter reference, NO device reference, NO timestamp.

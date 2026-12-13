@@ -29,7 +29,7 @@ const votingConfigSchema = z.object({
   startsAt: z.iso.datetime({ offset: true }).optional(),
   durationMinutes: z.number().int().optional().default(720)
 });
-const startVotingSchema = z.object({ confirm: z.boolean().optional().default(false) });
+const startVotingSchema = z.object({ confirm: z.literal(true) });
 const cancelSchema = z.object({ confirm: z.string().optional() });
 const signUploadSchema = z.object({
   kind: z.enum(['candidate_photo', 'host_branding']),
@@ -195,6 +195,14 @@ export class StationController {
     response.status(200).json({ station });
   };
 
+  readonly deleteStation: RequestHandler = async (request, response) => {
+    await this.serviceFor(response).deleteStation(
+      authenticatedHost(response).id,
+      param(request, 'stationId')
+    );
+    response.status(204).end();
+  };
+
   readonly list: RequestHandler = async (request, response) => {
     const { filter, search } = parseBody(listQuerySchema, request.query);
     const stations = await this.serviceFor(response).list(
@@ -246,7 +254,7 @@ function authenticatedHost(response: Response) {
 function param(request: Parameters<RequestHandler>[0], key: string): string {
   const value = request.params[key];
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ValidationError({ reason: 'errors.validation' });
+    throw new ValidationError({ reason: 'errors.validation.failed' });
   }
   return value;
 }

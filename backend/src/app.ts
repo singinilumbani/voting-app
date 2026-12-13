@@ -15,12 +15,14 @@ import { votingServiceLifecycle } from './middleware/voting-service-lifecycle.js
 import { analyticsServiceLifecycle } from './middleware/analytics-service-lifecycle.js';
 import { rosterServiceLifecycle } from './middleware/roster-service-lifecycle.js';
 import { invitationServiceLifecycle } from './middleware/invitation-service-lifecycle.js';
+import { clientIpMiddleware } from './middleware/client-ip.js';
 
 export function createApp(deps: AppDependencies) {
   const app = express();
 
   app.disable('x-powered-by');
   app.use(requestId);
+  app.use(clientIpMiddleware(deps.config));
   app.use(securityHeaders);
   app.use(createCorsMiddleware(deps.config));
   app.use(createRequestTimeout(deps.requestTimeoutMs));

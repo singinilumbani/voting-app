@@ -16,6 +16,7 @@ export function createHostStationsRouter(
   router.use(requireHost);
   router.get('/', controller.list);
   router.post('/', controller.create);
+  router.delete('/:stationId', controller.deleteStation);
   router.patch('/:stationId', controller.update);
   router.post('/:stationId/categories', controller.createCategory);
   router.patch('/:stationId/categories/:categoryId', controller.renameCategory);

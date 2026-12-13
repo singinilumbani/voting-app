@@ -53,6 +53,10 @@ export async function stationTick(
     } else {
       result.votingOpened += 1;
     }
+    await repository.recomputeTemporaryPurgeAt(station.hostId, now, {
+      retentionDays: options.retentionDays,
+      abandonedAccountDays: options.abandonedAccountDays ?? 30
+    });
   }
 
   return result;

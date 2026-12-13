@@ -9,7 +9,8 @@ import {
   hmacHex,
   normalizeTokenInput,
   normalizeEmail,
-  isValidEmail
+  isValidEmail,
+  buildLeaderboardCandidates
 } from '../shared/index.js';
 import type { RateLimiter } from './rate-limiter.js';
 import type {
@@ -250,19 +251,35 @@ export class VotingService {
     const counts = new Map(
       resultRows.map((row) => [`${row.categoryId}:${row.candidateId ?? 'ABSTAIN'}`, row.count])
     );
-    return this.ballot(categories, candidates).map((category) => ({
-      ...category,
-      results: [
-        ...category.candidates.map((candidate) => ({
-          candidateId: candidate.id,
-          count: counts.get(`${category.id}:${candidate.id}`) ?? 0
-        })),
-        {
+    return this.ballot(categories, candidates).map((category) => {
+      const abstainCount = counts.get(`${category.id}:ABSTAIN`) ?? 0;
+      const candidateRows = category.candidates.map((candidate) => ({
+        id: candidate.id,
+        name: candidate.name,
+        publicId: candidate.publicId,
+        count: counts.get(`${category.id}:${candidate.id}`) ?? 0
+      }));
+      const total = candidateRows.reduce((sum, candidate) => sum + candidate.count, 0) + abstainCount;
+      const leaderboard = buildLeaderboardCandidates(candidateRows, total);
+      return {
+        ...category,
+        abstainCount,
+        abstainPercent: total === 0 ? 0 : Number(((abstainCount / total) * 100).toFixed(2)),
+        results: leaderboard.map((candidate) => ({
+          candidateId: candidate.candidateId,
+          count: candidate.count,
+          percentage: candidate.percentage,
+          isLeader: candidate.isLeader,
+          isTie: candidate.isTie
+        })).concat([{
           candidateId: 'ABSTAIN' as const,
-          count: counts.get(`${category.id}:ABSTAIN`) ?? 0
-        }
-      ]
-    }));
+          count: abstainCount,
+          percentage: total === 0 ? 0 : Number(((abstainCount / total) * 100).toFixed(2)),
+          isLeader: false,
+          isTie: false
+        }])
+      };
+    });
   }
 
 

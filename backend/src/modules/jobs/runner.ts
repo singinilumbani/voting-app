@@ -29,7 +29,8 @@ export async function runCronJob(
     if (cron === JOB_CRONS.stationTick) {
       const result = await stationTick(repository, {
         now,
-        retentionDays: config.retentionDays
+        retentionDays: config.retentionDays,
+        abandonedAccountDays: config.abandonedAccountDays
       });
       logger.info({ event: 'jobs.station_tick.completed', ...result });
       const dispatcher = new EmailDispatcherService(
@@ -85,7 +86,8 @@ export async function runAllJobs(
   try {
     const stationResult = await stationTick(repository, {
       now,
-      retentionDays: config.retentionDays
+      retentionDays: config.retentionDays,
+      abandonedAccountDays: config.abandonedAccountDays
     });
     logger.info({ event: 'jobs.station_tick.completed', ...stationResult });
 

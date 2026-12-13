@@ -1,4 +1,4 @@
-import { and, count, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, count, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { BaseRepository } from '../db/base.repository.js';
 import type { DbClient, DatabaseExecutor } from '../db/client.js';
@@ -131,7 +131,12 @@ export class AnalyticsRepository extends BaseRepository implements AnalyticsRepo
       .orderBy(castVotes.categoryId, castVotes.candidateId);
   }
 
-  listAuditRows(stationId: string, limit = AUDIT_EVENT_LIMIT): Promise<AnalyticsAuditRow[]> {
+  listAuditRows(
+    stationId: string,
+    limit = AUDIT_EVENT_LIMIT,
+    before?: string
+  ): Promise<AnalyticsAuditRow[]> {
+    const beforeDate = before ? new Date(before) : undefined;
     return this.db
       .select({
         voterId: registeredVoters.id,
@@ -142,7 +147,10 @@ export class AnalyticsRepository extends BaseRepository implements AnalyticsRepo
         and(
           eq(registeredVoters.pollingStationId, stationId),
           eq(registeredVoters.hasVoted, true),
-          isNotNull(registeredVoters.votedAt)
+          isNotNull(registeredVoters.votedAt),
+          beforeDate && !Number.isNaN(beforeDate.getTime())
+            ? lt(registeredVoters.votedAt, beforeDate)
+            : undefined
         )
       )
       .orderBy(sql`${registeredVoters.votedAt} DESC`, registeredVoters.id)

@@ -37,6 +37,11 @@ export const PUBLIC_POLL = Object.freeze({
   ballotCeilingDefault: 2_500
 });
 
+export const PASSWORD_POLICY = Object.freeze({
+  minimumLength: 12,
+  maximumLength: 128
+});
+
 export const TOKEN_LOCKOUT = Object.freeze({
   attemptsBeforeLock: 5,
   lockDurationMilliseconds: 15 * 60 * 1000,

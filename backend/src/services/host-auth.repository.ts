@@ -56,6 +56,17 @@ export interface HostAuthRepositoryPort {
   deleteVerificationTokensForUser(userId: string): Promise<void>;
   deleteSessionsForUser(userId: string): Promise<void>;
   deleteSessionsForUserExcept(userId: string, sessionId: string): Promise<void>;
+  listStationsForPurge(hostId: string): Promise<Array<{
+    status: 'DRAFT' | 'OPEN' | 'CLOSED' | 'ARCHIVED' | 'CANCELLED';
+    isLaunched: boolean;
+    closedAt: Date | null;
+    createdAt: Date;
+  }>>;
+  recomputePurgeAt(
+    hostId: string,
+    now: Date,
+    options: { retentionDays: number; abandonedAccountDays: number }
+  ): Promise<void>;
   exportAccount(hostId: string): Promise<Record<string, unknown> | undefined>;
   deleteAccount(hostId: string): Promise<boolean>;
 }

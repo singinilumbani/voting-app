@@ -33,7 +33,7 @@ export class VotingController {
       param(request, 'publicId'),
       input.email,
       input.token,
-      request.ip ?? 'unknown'
+      response.locals.clientIp ?? 'unknown'
     );
     if (result.alreadyVoted) {
       response.status(409).json({
@@ -52,7 +52,7 @@ export class VotingController {
     const input = parseBody(submitSchema, request.body);
     if (input.deviceUuid && input.fingerprintHash) {
       if (bearerToken(request.headers.authorization)) {
-        throw new ValidationError({ reason: 'errors.validation' });
+        throw new ValidationError({ reason: 'errors.validation.failed' });
       }
       response
         .status(200)
@@ -62,7 +62,7 @@ export class VotingController {
             input.selections,
             input.deviceUuid,
             input.fingerprintHash,
-            request.ip ?? 'unknown'
+            response.locals.clientIp ?? 'unknown'
           )
         );
       return;
@@ -70,14 +70,14 @@ export class VotingController {
     const service = this.serviceFor(response);
     const session = bearerToken(request.headers.authorization);
     if (!session) {
-      await service.rateLimitSubmitIp(request.ip ?? 'unknown');
+      await service.rateLimitSubmitIp(response.locals.clientIp ?? 'unknown');
       throw new AppError('errors.vote.session_invalid', 401);
     }
     const result = await service.submitClosed(
       param(request, 'publicId'),
       session,
       input.selections,
-      request.ip ?? 'unknown'
+      response.locals.clientIp ?? 'unknown'
     );
     if (result.alreadyVoted) {
       response.status(409).json({
@@ -119,13 +119,13 @@ function bearerToken(value: string | undefined): string | undefined {
 function param(request: Parameters<RequestHandler>[0], key: string): string {
   const value = request.params[key];
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ValidationError({ reason: 'errors.validation' });
+    throw new ValidationError({ reason: 'errors.validation.failed' });
   }
   return value;
 }
 
 function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
   const result = schema.safeParse(body);
-  if (!result.success) throw new ValidationError({ reason: 'errors.validation' });
+  if (!result.success) throw new ValidationError({ reason: 'errors.validation.failed' });
   return result.data;
 }

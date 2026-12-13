@@ -1,5 +1,16 @@
 export const MESSAGE_KEYS = Object.freeze({
   errors: Object.freeze({
+    auth: Object.freeze({
+      unauthorized: 'errors.auth.unauthorized',
+      notConfigured: 'errors.auth.not_configured'
+    }),
+    cors: Object.freeze({
+      originDenied: 'errors.cors.origin_denied'
+    }),
+    route: Object.freeze({
+      notFound: 'errors.route.not_found'
+    }),
+    internal: 'errors.internal',
     token: Object.freeze({
       invalidLength: 'errors.token.invalid_length',
       invalidCharacters: 'errors.token.invalid_characters'
@@ -64,6 +75,30 @@ export const MESSAGE_KEYS = Object.freeze({
     analytics: Object.freeze({
       notConfigured: 'errors.analytics.not_configured'
     }),
+    station: Object.freeze({
+      notFound: 'errors.station.not_found',
+      notConfigured: 'errors.station.not_configured',
+      createFailed: 'errors.station.create_failed',
+      categoryCreateFailed: 'errors.station.category_create_failed',
+      categoryNotFound: 'errors.station.category_not_found',
+      categoryOrderInvalid: 'errors.station.category_order_invalid',
+      candidateCreateFailed: 'errors.station.candidate_create_failed',
+      candidateNotFound: 'errors.station.candidate_not_found',
+      invalidTransition: 'errors.station.invalid_transition',
+      cancelConfirmationRequired: 'errors.station.cancel_confirmation_required',
+      locked: 'errors.station.locked',
+      ballotIncomplete: 'errors.station.ballot_incomplete',
+      rosterRequired: 'errors.station.roster_required',
+      votingDurationInvalid: 'errors.station.voting_duration_invalid',
+      scheduledStartInvalid: 'errors.station.scheduled_start_invalid'
+    }),
+    resource: Object.freeze({
+      notFound: 'errors.resource.not_found',
+      conflict: 'errors.resource.conflict'
+    }),
+    rateLimit: Object.freeze({
+      notConfigured: 'errors.rate_limit.not_configured'
+    }),
     request: Object.freeze({
       bodyTooLarge: 'errors.request.body_too_large',
       bodyInvalid: 'errors.request.body_invalid',
@@ -79,7 +114,11 @@ export const MESSAGE_KEYS = Object.freeze({
       prefixPurgeFailed: 'errors.cloudinary.prefix_purge_failed',
       folderPurgeFailed: 'errors.cloudinary.folder_purge_failed'
     }),
-    validation: 'errors.validation'
+    stationDelete: Object.freeze({
+      onlyDraft: 'errors.station.delete_only_draft',
+      failed: 'errors.station.delete_failed'
+    }),
+    validation: 'errors.validation.failed'
   }),
   status: Object.freeze({
     station: Object.freeze({
@@ -102,8 +141,14 @@ export const MESSAGE_KEYS = Object.freeze({
 });
 
 export type MessageKey =
+  | (typeof MESSAGE_KEYS.errors.auth)[keyof typeof MESSAGE_KEYS.errors.auth]
+  | (typeof MESSAGE_KEYS.errors.cors)[keyof typeof MESSAGE_KEYS.errors.cors]
+  | (typeof MESSAGE_KEYS.errors.route)[keyof typeof MESSAGE_KEYS.errors.route]
+  | typeof MESSAGE_KEYS.errors.internal
+  | (typeof MESSAGE_KEYS.errors.resource)[keyof typeof MESSAGE_KEYS.errors.resource]
+  | (typeof MESSAGE_KEYS.errors.rateLimit)[keyof typeof MESSAGE_KEYS.errors.rateLimit]
+  | (typeof MESSAGE_KEYS.errors.station)[keyof typeof MESSAGE_KEYS.errors.station]
   | (typeof MESSAGE_KEYS.errors.token)[keyof typeof MESSAGE_KEYS.errors.token]
-  | typeof MESSAGE_KEYS.errors.validation
   | (typeof MESSAGE_KEYS.errors.hostAuth)[keyof typeof MESSAGE_KEYS.errors.hostAuth]
   | (typeof MESSAGE_KEYS.errors.vote)[keyof typeof MESSAGE_KEYS.errors.vote]
   | (typeof MESSAGE_KEYS.errors.roster)[keyof typeof MESSAGE_KEYS.errors.roster]
@@ -112,6 +157,7 @@ export type MessageKey =
   | (typeof MESSAGE_KEYS.errors.analytics)[keyof typeof MESSAGE_KEYS.errors.analytics]
   | (typeof MESSAGE_KEYS.errors.request)[keyof typeof MESSAGE_KEYS.errors.request]
   | (typeof MESSAGE_KEYS.errors.cloudinary)[keyof typeof MESSAGE_KEYS.errors.cloudinary]
+  | (typeof MESSAGE_KEYS.errors.stationDelete)[keyof typeof MESSAGE_KEYS.errors.stationDelete]
   | (typeof MESSAGE_KEYS.status.station)[keyof typeof MESSAGE_KEYS.status.station]
   | (typeof MESSAGE_KEYS.status.hostAuth)[keyof typeof MESSAGE_KEYS.status.hostAuth]
   | (typeof MESSAGE_KEYS.status.vote)[keyof typeof MESSAGE_KEYS.status.vote];

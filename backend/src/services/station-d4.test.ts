@@ -26,7 +26,9 @@ describe('D4 start-voting warning', () => {
         cloudinaryApiSecret: undefined,
         cloudinaryCloudName: undefined,
         cloudinaryUploadFolder: 'voting-app',
-        cloudinaryEnvPrefix: 'dev'
+        cloudinaryEnvPrefix: 'dev',
+        retentionDays: 4,
+        abandonedAccountDays: 30
       },
       now: () => new Date('2026-01-01T00:00:00Z')
     });

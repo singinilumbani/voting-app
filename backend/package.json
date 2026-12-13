@@ -21,6 +21,8 @@
     "db:seed": "tsx src/db/scripts/seed.ts",
     "db:reset": "tsx src/db/scripts/reset.ts",
     "password:benchmark": "tsx scripts/benchmark-password.ts",
+    "db:check": "node scripts/check-db-connection.mjs",
+    "keys:list": "node scripts/list-message-keys.mjs",
     "format": "prettier --write \"**/*.{ts,tsx}\" \"*.{json,jsonc,mjs}\""
   },
   "keywords": [],

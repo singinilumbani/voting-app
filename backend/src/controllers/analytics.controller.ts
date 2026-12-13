@@ -1,6 +1,12 @@
 import type { RequestHandler, Response } from 'express';
 import { AppError, UnauthorizedError, ValidationError } from '../core/app-error.js';
 import type { AnalyticsService } from '../services/analytics.service.js';
+import { z } from 'zod';
+
+const auditQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(500).optional().default(500),
+  before: z.string().datetime({ offset: true }).optional()
+});
 
 export class AnalyticsController {
   readonly snapshot: RequestHandler = async (request, response) => {
@@ -12,9 +18,13 @@ export class AnalyticsController {
   };
 
   readonly audit: RequestHandler = async (request, response) => {
+    const parsed = auditQuerySchema.safeParse(request.query);
+    if (!parsed.success) throw new ValidationError();
     const result = await this.serviceFor(response).audit(
       authenticatedHost(response).id,
-      param(request, 'stationId')
+      param(request, 'stationId'),
+      parsed.data.limit,
+      parsed.data.before
     );
     response.status(200).json(result);
   };
@@ -45,7 +55,7 @@ function authenticatedHost(response: Response) {
 function param(request: Parameters<RequestHandler>[0], key: string): string {
   const value = request.params[key];
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new ValidationError({ reason: 'errors.validation' });
+    throw new ValidationError({ reason: 'errors.validation.failed' });
   }
   return value;
 }

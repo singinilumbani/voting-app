@@ -45,6 +45,21 @@ describe('CloudinaryService', () => {
     ).toBe(false);
   });
 
+  it('signs the host branding staging path and preset', async () => {
+    const service = new CloudinaryService(config(), createLogger(), fetch, () =>
+      new Date('2026-01-01T00:00:00Z')
+    );
+    const result = await service.signUpload({
+      kind: 'host_branding',
+      hostId: 'host-1',
+      stationId: 'station-1',
+      draftSessionId: 'draft-1'
+    });
+    expect(result.publicId).toBe('dev/staging/host-1/draft-1/logo');
+    expect(result.uploadPreset).toBe('host_branding_signed');
+    expect(result.assetFolder).toBe('voting-app/dev/staging/host-1/draft-1/');
+  });
+
   it('renames a staging asset and returns public_id', async () => {
     const fetcher = (async () => new Response(
       JSON.stringify({ public_id: 'dev/elections/host-1/station-1/candidates/candidate-1' }),

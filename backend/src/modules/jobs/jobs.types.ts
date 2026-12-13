@@ -31,6 +31,11 @@ export interface RetentionStation {
 export interface JobsRepositoryPort {
   findDueTransitions(now: Date, batchSize?: number): Promise<StationTransition[]>;
   transitionDueStation(station: StationTransition, now: Date): Promise<{ id: string }[]>;
+  recomputeTemporaryPurgeAt(
+    hostId: string,
+    now: Date,
+    options: { retentionDays: number; abandonedAccountDays: number }
+  ): Promise<void>;
   extendTemporaryPurgeAt(hostId: string, purgeAt: Date): Promise<void>;
   findRetentionStations(cutoff: Date, batchSize?: number): Promise<RetentionStation[]>;
   deleteRawVoterBatch(stationId: string, cutoff: Date, batchSize?: number): Promise<number>;
@@ -71,6 +76,7 @@ export interface JobClockOptions {
 
 export interface StationTickOptions extends JobClockOptions {
   retentionDays: number;
+  abandonedAccountDays?: number;
 }
 
 export interface RetentionPurgeOptions extends JobClockOptions {

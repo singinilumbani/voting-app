@@ -489,7 +489,7 @@ Voter side (Public Poll) and shared:
 - **Users (Hosts):** id, username, password\_hash, email, account\_type (TEMPORARY | LONG\_TERM), last\_login\_at, email\_verified\_at, plan.
 - **PollingStations:** id, host\_id, name, mode (PUBLIC\_POLL | CLOSED\_VOTE), status (DRAFT, REG\_OPEN, REG\_CLOSED, VOTE\_OPEN, VOTE\_CLOSED, ARCHIVED, CANCELLED), results\_visibility (IMMEDIATE | CONCEALED), allow\_abstain, mobile\_only, voter\_cap (the Estimated Voter Count; for Public Poll, the ballot ceiling), reg\_ends\_at (max 24h window), vote\_starts\_at, vote\_ends\_at (max 24h window).
 - **Categories:** id, polling\_station\_id, title, display\_order.
-- **Candidates:** id, category\_id, name, cloudinary\_image\_url.
+- **Candidates:** id, category\_id, name, cloudinary\_public\_id.
 - **RegisteredVoters (Closed Vote check-in table):** id, polling\_station\_id, full\_name, phone\_number (normalized, unique per station), approval\_status (PENDING | APPROVED | REJECTED | REVOKED), rejection\_reason, registration\_attempts, blocked, token\_hash, failed\_attempts, locked\_until, device\_fingerprint\_hash, client\_device\_uuid, ip\_hash, flag\_reason, has\_voted, voted\_at (minute precision), registered\_at, approved\_at.
 - **DeviceRecords (Public Poll):** polling\_station\_id, client\_device\_uuid, device\_fingerprint\_hash, has\_voted. No link to CastVotes.
 - **CastVotes (unlinked ballot table):** id (random UUID), polling\_station\_id, category\_id, candidate\_id (null if Abstain). No foreign key to RegisteredVoters or DeviceRecords and no timestamp.

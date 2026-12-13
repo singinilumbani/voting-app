@@ -1,5 +1,7 @@
 # Load test plan
 
+> **Superseded for v4:** this is the M12 legacy Closed Vote registration load plan. V4 load tests must replace registration/status/approval steps with roster import, dispatch, email sign-in and ballot submit.
+
 ## Scope and safety
 
 The k6 scenario exercises a Closed Vote station with up to 2,500 unique voters:

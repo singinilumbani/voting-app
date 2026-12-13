@@ -47,4 +47,11 @@ export interface StationRepositoryPort {
   listActivity(hostId: string, stationId: string): Promise<ActivityRecord[]>;
   countRosterMembers(stationId: string): Promise<number>;
   countUnsents(stationId: string): Promise<number>;
+  recomputeTemporaryPurgeAt(
+    hostId: string,
+    now: Date,
+    options: { retentionDays: number; abandonedAccountDays: number }
+  ): Promise<void>;
+  deleteDraftStation(hostId: string, stationId: string): Promise<boolean>;
+  deleteDraftStation(hostId: string, stationId: string): Promise<boolean>;
 }

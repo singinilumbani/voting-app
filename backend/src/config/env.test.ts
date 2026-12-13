@@ -14,7 +14,10 @@ describe('loadConfig', () => {
       port: 8787,
       appBaseUrl: 'http://localhost:3000',
       cookieDomain: '',
+      trustedProxy: 'cloudflare',
       passwordHashIterations: 5_000,
+      passwordHashTargetIterations: 600_000,
+      passwordHashMaxIterations: 5_000,
       enableEmailVerification: false,
       emailProvider: 'console',
       emailFrom: 'noreply@example.test',
@@ -24,6 +27,12 @@ describe('loadConfig', () => {
       rosterMaxMembers: 2_500,
       emailProviderKeys: [],
       retentionDays: 4,
+      abandonedAccountDays: 30,
+      sessionTtlDays: 30,
+      emailVerificationTtlHours: 24,
+      passwordResetTtlHours: 1,
+      passwordMinLength: 12,
+      passwordMaxLength: 128,
       corsOrigins: ['https://app.example', 'https://admin.example']
     });
   });
@@ -32,12 +41,15 @@ describe('loadConfig', () => {
     expect(
       loadConfig({
         PASSWORD_HASH_ITERATIONS: '25000',
+        PASSWORD_HASH_MAX_ITERATIONS: '25000',
         ENABLE_EMAIL_VERIFICATION: 'true',
         COOKIE_DOMAIN: '.example.test',
         APP_BASE_URL: 'https://app.example.test'
       })
     ).toMatchObject({
       passwordHashIterations: 25_000,
+      passwordHashTargetIterations: 600_000,
+      passwordHashMaxIterations: 25_000,
       enableEmailVerification: true,
       cookieDomain: '.example.test'
     });
@@ -98,5 +110,33 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ RETENTION_DAYS: '6' })).toThrow();
     expect(() => loadConfig({ RETENTION_DAYS: '6' })).toThrow();
     expect(() => loadConfig({ RETENTION_DAYS: '15' })).toThrow();
+  });
+
+  it('loads account lifecycle and password policy defaults and validation', () => {
+    expect(loadConfig({})).toMatchObject({
+      abandonedAccountDays: 30,
+      sessionTtlDays: 30,
+      emailVerificationTtlHours: 24,
+      passwordResetTtlHours: 1,
+      passwordMinLength: 12,
+      passwordMaxLength: 128
+    });
+    expect(() => loadConfig({ PASSWORD_MIN_LENGTH: '129' })).toThrow();
+    expect(() => loadConfig({
+      PASSWORD_MIN_LENGTH: '100',
+      PASSWORD_MAX_LENGTH: '90'
+    })).toThrow();
+  });
+
+  it('requires a long proxy shared secret in vercel mode', () => {
+    expect(() => loadConfig({ TRUSTED_PROXY: 'vercel' })).toThrow();
+    expect(() => loadConfig({
+      TRUSTED_PROXY: 'vercel',
+      PROXY_SHARED_SECRET: 'too-short'
+    })).toThrow();
+    expect(loadConfig({
+      TRUSTED_PROXY: 'vercel',
+      PROXY_SHARED_SECRET: '12345678901234567890123456789012'
+    }).trustedProxy).toBe('vercel');
   });
 });
