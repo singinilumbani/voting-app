@@ -38,6 +38,26 @@ with Pacific Cyan for text.
 
 ## Lighthouse
 
+Run `pnpm lighthouse:local` for mobile measurements. It uses
+`MOCK_PUBLIC_CONFIG=1` outside production and measures `/`,
+`/s/lighthouse/vote`, and `/s/lighthouse/ballot`.
+
+Measured with `pnpm lighthouse:local` in mobile mode:
+
+| Route | Performance | Accessibility | Best practices | SEO |
+| --- | ---: | ---: | ---: | ---: |
+| `/` | 46 | 76 | 89 | 80 |
+| `/s/lighthouse/vote` | 45 | 76 | 89 | 80 |
+| `/s/lighthouse/ballot` | 43 | 76 | 89 | 80 |
+
+The voter sign-in route replaces the removed registration route in the v4 frontend.
+
+Run `pnpm lighthouse:local` to start a local server with
+`MOCK_PUBLIC_CONFIG=1`, outside production, and measure mobile Lighthouse
+for `/`, `/s/lighthouse/vote`, and `/s/lighthouse/ballot`. `/vote` represents
+the retained voter sign-in route because the v4 sync removed the registration
+page.
+
 Mobile Lighthouse reports produced locally against the production server:
 
 | Route | Performance | Accessibility | Best practices | SEO |

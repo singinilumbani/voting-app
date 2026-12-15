@@ -122,6 +122,7 @@ describe("host auth dialog", () => {
     fireEvent.change(screen.getByLabelText("Username"), {
       target: { value: "pollhost" },
     });
+
     fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "StrongPassword123!" },
     });
@@ -131,6 +132,35 @@ describe("host auth dialog", () => {
       "The username or password is incorrect.",
     );
     expect(login).toHaveBeenCalledOnce();
+  });
+
+  it("rejects passwords longer than the backend maximum", async () => {
+    const signup = vi.spyOn(authApi, "signup");
+    renderAuthDialog();
+    fireEvent.click(screen.getByRole("button", { name: "Sign Up" }));
+    fireEvent.click(screen.getByRole("button", { name: /Temporary Account/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "I understand, continue" }),
+    );
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "pollhost" },
+    });
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "host@example.test" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "A".repeat(129) },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm password"), {
+      target: { value: "A".repeat(129) },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "I accept the" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(
+      await screen.findByText("Use a password with 12 to 128 characters."),
+    ).toBeVisible();
+    expect(signup).not.toHaveBeenCalled();
   });
 
   it("shows verification-pending only when signup returns the verification-required status", async () => {

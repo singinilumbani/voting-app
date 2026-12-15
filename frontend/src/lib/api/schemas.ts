@@ -118,6 +118,8 @@ export const analyticsSnapshotSchema = z
             isTie: z.boolean(),
           }),
         ),
+        abstainCount: z.number().int().nonnegative(),
+        abstainPercent: z.number().nonnegative().max(100),
         abstentions: z.number().int().nonnegative(),
       }),
     ),
@@ -252,17 +254,13 @@ export const uploadSignatureSchema = z.object({
   maxBytes: z.number().int().positive().optional(),
   folder: z.string().min(1).optional(),
 });
-export const activityItemSchema = z
-  .object({
-    id: z.string().optional(),
-    type: z.string().optional(),
-    action: z.string().optional(),
-    eventType: z.string().optional(),
-    actorType: z.string().optional(),
-    createdAt: z.string().optional(),
-    timestamp: z.string().optional(),
-  })
-  .passthrough();
+export const activityItemSchema = z.object({
+  id: z.string().uuid(),
+  pollingStationId: z.string().uuid(),
+  actorUserId: z.string().uuid().nullable(),
+  eventType: z.string().min(1),
+  createdAt: z.string().datetime(),
+});
 export const activityLogResponseSchema = z.object({
   activity: z.array(activityItemSchema),
 });
@@ -273,11 +271,11 @@ export const startVotingResponseSchema = z.discriminatedUnion(
       requiresConfirmation: z.literal(true),
       warningKey: z.string(),
       pendingCount: z.number(),
+      unsentCount: z.number(),
     }),
     z.object({
       requiresConfirmation: z.literal(false),
       station: stationSchema,
-      pendingCount: z.number(),
     }),
   ],
 );
@@ -290,8 +288,13 @@ export const voteResultsSchema = z.array(
       z.object({
         candidateId: z.string(),
         count: z.number().int().nonnegative(),
+        percentage: z.number().nonnegative().max(100),
+        isLeader: z.boolean(),
+        isTie: z.boolean(),
       }),
     ),
+    abstainCount: z.number().int().nonnegative(),
+    abstainPercent: z.number().nonnegative().max(100),
     abstentions: z.number().int().nonnegative().optional(),
   }),
 );
@@ -301,3 +304,4 @@ export type StationDto = z.infer<typeof stationSchema>;
 export type PublicStationDto = z.infer<typeof publicStationResponseSchema>;
 export type AnalyticsSnapshot = z.infer<typeof analyticsSnapshotSchema>;
 export type AnalyticsAudit = z.infer<typeof analyticsAuditSchema>;
+export type ActivityLog = z.infer<typeof activityLogResponseSchema>;

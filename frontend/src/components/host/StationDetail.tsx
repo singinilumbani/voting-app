@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
   ConfirmDialog,
@@ -38,6 +38,7 @@ import { StationAnalytics } from "./StationAnalytics";
 import { HostShell, SessionGate } from "./HostPages";
 import { RosterTable } from "./RosterTable";
 import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
+import { publicStationUrl } from "@/lib/host/public-station-url";
 import {
   stationDetailTabIds,
   type StationDetailTab,
@@ -47,18 +48,6 @@ const LazyQRCode = dynamic(
   () => import("qrcode.react").then((module) => module.QRCodeSVG),
   { ssr: false },
 );
-
-function subscribeToAppOrigin(): () => void {
-  return () => undefined;
-}
-
-function getAppOrigin(): string {
-  return window.location.origin;
-}
-
-function getServerAppOrigin(): string {
-  return "";
-}
 
 const tabLabelKeys: Record<StationDetailTab, string> = {
   overview: "station.detail.tabs.overview",
@@ -84,8 +73,6 @@ const statusKey: Record<string, string> = {
 const hostActivityKeys: Record<string, string> = {
   CANDIDATE_ADDED: "station.detail.activityEvents.CANDIDATE_ADDED",
   CANDIDATE_EDITED: "station.detail.activityEvents.CANDIDATE_EDITED",
-  VOTING_STARTED: "station.detail.activityEvents.VOTING_STARTED",
-  STATION_CANCELLED: "station.detail.activityEvents.STATION_CANCELLED",
 };
 
 const startVotingSchema = z.object({
@@ -129,24 +116,6 @@ function statusTone(
   return "neutral";
 }
 
-function activityType(entry: Record<string, unknown>): string {
-  for (const field of ["eventType", "action", "type"]) {
-    const value = entry[field];
-    if (typeof value === "string") return value.toUpperCase();
-  }
-  return "";
-}
-
-function entryTimestamp(entry: Record<string, unknown>): string | null {
-  for (const field of ["createdAt", "timestamp"]) {
-    const value = entry[field];
-    if (typeof value === "string" && Number.isFinite(Date.parse(value))) {
-      return value;
-    }
-  }
-  return null;
-}
-
 function RouteTabs({
   stationId,
   activeTab,
@@ -177,14 +146,7 @@ function RouteTabs({
 
 function ShareLinkCard({ publicId }: Readonly<{ publicId: string }>) {
   const t = useT();
-  const appOrigin = useSyncExternalStore(
-    subscribeToAppOrigin,
-    getAppOrigin,
-    getServerAppOrigin,
-  );
-  const link = appOrigin
-    ? new URL(`/s/${encodeURIComponent(publicId)}`, appOrigin).toString()
-    : null;
+  const link = publicStationUrl(publicId);
   return (
     <M3Card className="station-detail__share">
       <h2>{t("station.detail.shareTitle")}</h2>
@@ -285,11 +247,14 @@ function StationActivity({ stationId }: Readonly<{ stationId: string }>) {
     retry: false,
   });
   const entries = (activity.data?.activity ?? []).flatMap((entry) => {
-    const kind = activityType(entry);
+    const kind = entry.eventType;
     const translationKey = hostActivityKeys[kind];
-    const timestamp = entryTimestamp(entry);
-    if (!translationKey) return [];
-    return [{ kind, translationKey, timestamp }];
+    const label = translationKey
+      ? t(translationKey)
+      : process.env.NODE_ENV === "development"
+        ? t("station.detail.activityUnknown", { type: kind })
+        : t("station.detail.activityUnknownGeneric");
+    return [{ kind, label, timestamp: entry.createdAt }];
   });
 
   return (
@@ -305,7 +270,7 @@ function StationActivity({ stationId }: Readonly<{ stationId: string }>) {
         <ol aria-label={t("station.detail.activityTitle")}>
           {entries.map((entry, index) => (
             <li key={`${entry.kind}-${entry.timestamp ?? index}`}>
-              <span>{t(entry.translationKey)}</span>
+              <span>{entry.label}</span>
               {entry.timestamp && (
                 <time dateTime={entry.timestamp}>
                   {new Date(entry.timestamp).toLocaleString()}
@@ -749,7 +714,7 @@ export function StationDetail({
       if (response.requiresConfirmation) {
         setPendingStart({
           warningKey: response.warningKey,
-          count: response.pendingCount,
+          count: response.unsentCount,
         });
       } else {
         replaceStation(response.station);
@@ -848,7 +813,7 @@ export function StationDetail({
     } else if (status === "CLOSED") {
       router.push(`/host/stations/${encodeURIComponent(stationId)}/analytics`);
     } else if (status === "OPEN") {
-      openStartDialog();
+      router.push(`/host/stations/${encodeURIComponent(stationId)}/analytics`);
     } else if (status === "ARCHIVED") {
       router.push(`/host/stations/${encodeURIComponent(stationId)}/analytics`);
     } else {
@@ -901,6 +866,15 @@ export function StationDetail({
             <M3Button type="button" onClick={primaryAction}>
               {t(primaryLabel)}
             </M3Button>
+            {status === "DRAFT" && (
+              <M3Button
+                type="button"
+                variant="outlined"
+                onClick={openStartDialog}
+              >
+                {t("station.detail.startVotingTitle")}
+              </M3Button>
+            )}
           </div>
         }
       />

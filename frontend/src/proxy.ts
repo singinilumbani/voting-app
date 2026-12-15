@@ -1,7 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isStationDetailTab } from "@/lib/host/station-detail-tabs";
+import { getProxySecret } from "@/lib/server-env";
 
-export function middleware(request: NextRequest) {
+const startupProxySecret = getProxySecret();
+
+export function proxy(request: NextRequest) {
+  if (
+    request.nextUrl.pathname === "/api/v1" ||
+    request.nextUrl.pathname.startsWith("/api/v1/")
+  ) {
+    const requestHeaders = new Headers(request.headers);
+    if (startupProxySecret) {
+      requestHeaders.set("x-proxy-secret", startupProxySecret);
+    }
+    return NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+  }
+
   const stationTabMatch = request.nextUrl.pathname.match(
     /^\/host\/stations\/[^/]+\/([^/]+)\/?$/,
   );
@@ -21,5 +37,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/host/:path*"],
+  matcher: ["/api/v1/:path*", "/host/:path*"],
 };

@@ -19,6 +19,7 @@ import { useT } from "@/lib/i18n";
 import { sessionQueryKey, useLogout, useSession } from "@/lib/session";
 import type { AccountType } from "@/components/auth/types";
 import { StationDashboard } from "@/components/host/StationDashboard";
+import { PASSWORD_POLICY } from "@/lib/shared";
 
 function requestError(error: unknown): string {
   return error instanceof ApiError ? error.key : "errors.internal";
@@ -153,7 +154,10 @@ export function HostProfileSettings({
     event.preventDefault();
     setError(null);
     setMessage(null);
-    if (newPassword.length < 12 || newPassword.length > 256) {
+    if (
+      newPassword.length < PASSWORD_POLICY.minimumLength ||
+      newPassword.length > PASSWORD_POLICY.maximumLength
+    ) {
       setError("auth.validation.password");
       return;
     }
@@ -299,6 +303,7 @@ export function HostProfileSettings({
                 setCurrentPassword(event.currentTarget.value)
               }
               required
+              maxLength={PASSWORD_POLICY.maximumLength}
             />
             <PasswordField
               label={t("host.newPassword")}
@@ -308,6 +313,8 @@ export function HostProfileSettings({
               value={newPassword}
               onChange={(event) => setNewPassword(event.currentTarget.value)}
               required
+              maxLength={PASSWORD_POLICY.maximumLength}
+              helperText={t("auth.passwordRuleLength")}
               error={
                 error === "auth.validation.password" ? t(error) : undefined
               }

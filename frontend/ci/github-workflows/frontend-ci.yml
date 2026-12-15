@@ -47,6 +47,9 @@ jobs:
       - name: i18n check
         run: pnpm check:i18n
 
+      - name: API key check
+        run: pnpm check:api-keys
+
       - name: Unit tests
         run: pnpm test
 
@@ -60,3 +63,6 @@ jobs:
           NEXT_PUBLIC_ENABLE_PAYMENTS: "false"
           NEXT_PUBLIC_ENABLE_MOCKS: "false"
         run: pnpm build
+
+      - name: Static secret leak check
+        run: pnpm check:static-secret

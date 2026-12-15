@@ -5,13 +5,17 @@ import {
   decodeBase64Url,
   encodeBase64Url,
   formatPasswordHash,
+  formatTokenInput,
+  generateVoterToken,
   hashFingerprint,
   hashIp,
   hashToken,
   hmacHex,
   normalizeTokenInput,
   parsePasswordHash,
+  passwordHashPartsSchema,
   sha256Hex,
+  tokenNormalizationSchema,
 } from "./shared";
 
 type TokenVector = Readonly<{
@@ -86,6 +90,26 @@ describe("shared utility contract vectors", () => {
     }
   });
 
+  it("formats token input and accepts a 12-character normalized result", () => {
+    expect(formatTokenInput("K7QM2XD94HNP")).toBe("TK-K7QM-2XD9-4HNP");
+    expect(formatTokenInput("TK-OILM-2XD9-4HNP")).toBe(
+      "TK-011M-2XD9-4HNP",
+    );
+    expect(formatTokenInput("")).toBe("");
+    expect(
+      tokenNormalizationSchema.parse({
+        ok: true,
+        normalized: "K7QM2XD94HNP",
+      }),
+    ).toEqual({ ok: true, normalized: "K7QM2XD94HNP" });
+  });
+
+  it("generates a formatted voter token from the shared alphabet", () => {
+    expect(generateVoterToken()).toMatch(
+      /^TK-[0-9A-HJKMNPQRSTVWXYZ]{4}-[0-9A-HJKMNPQRSTVWXYZ]{4}-[0-9A-HJKMNPQRSTVWXYZ]{4}$/,
+    );
+  });
+
   it("passes every cryptographic format vector", async () => {
     for (const vector of hashVectors.sha256Hex) {
       expect(await sha256Hex(vector.input)).toBe(vector.expected);
@@ -127,5 +151,36 @@ describe("shared utility contract vectors", () => {
     expect(parsePasswordHash(hashVectors.passwordHash.invalid.text)).toEqual(
       hashVectors.passwordHash.invalid.expected,
     );
+  });
+
+  it("rejects malformed password hashes outside the vector cases", () => {
+    expect(parsePasswordHash("pbkdf2-sha256$0$salt$hash")).toEqual({
+      ok: false,
+      reason: "INVALID_FORMAT",
+    });
+    expect(parsePasswordHash("pbkdf2-sha256$600000$$hash")).toEqual({
+      ok: false,
+      reason: "INVALID_FORMAT",
+    });
+    expect(parsePasswordHash("pbkdf2-sha256$600000$salt$hash$extra")).toEqual({
+      ok: false,
+      reason: "INVALID_FORMAT",
+    });
+    expect(
+      passwordHashPartsSchema.safeParse({
+        algorithm: "pbkdf2-sha256",
+        iterations: 600000,
+        salt: "c2FsdA",
+        hash: "aGFzaA",
+      }).success,
+    ).toBe(true);
+    expect(
+      passwordHashPartsSchema.safeParse({
+        algorithm: "pbkdf2-sha256",
+        iterations: 0,
+        salt: "c2FsdA",
+        hash: "aGFzaA",
+      }).success,
+    ).toBe(false);
   });
 });

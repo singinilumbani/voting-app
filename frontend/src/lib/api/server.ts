@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { getServerEnv } from "@/lib/env";
+import { getProxySecret, getServerEnv } from "@/lib/server-env";
 import {
   apiFetchWithBase,
   apiFetchText,
@@ -24,6 +24,11 @@ async function incomingCookieHeader(): Promise<string | undefined> {
   return requestHeaders.get("cookie") ?? undefined;
 }
 
+function addProxySecret(requestHeaders: Headers): void {
+  const secret = getProxySecret();
+  if (secret) requestHeaders.set("x-proxy-secret", secret);
+}
+
 export async function serverApiFetch<T>(
   path: string,
   schema: z.ZodType<T>,
@@ -32,6 +37,7 @@ export async function serverApiFetch<T>(
   const requestHeaders = new Headers(options.headers);
   const cookie = await incomingCookieHeader();
   if (cookie) requestHeaders.set("cookie", cookie);
+  addProxySecret(requestHeaders);
 
   return apiFetchWithBase(
     path,
@@ -48,6 +54,7 @@ export async function serverApiFetchText(
   const requestHeaders = new Headers(options.headers);
   const cookie = await incomingCookieHeader();
   if (cookie) requestHeaders.set("cookie", cookie);
+  addProxySecret(requestHeaders);
 
   return apiFetchText(
     path,

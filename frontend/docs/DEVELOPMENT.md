@@ -26,11 +26,39 @@ pnpm test
 pnpm build
 pnpm check:tokens
 pnpm check:i18n
+pnpm check:api-keys
 pnpm check:roster-bundle
+pnpm check:docs
+pnpm check:static-secret
+pnpm check:budgets
+pnpm lighthouse:local
 ```
 
 `pnpm test:watch` runs Vitest interactively. `pnpm format` formats application,
 tooling, and the active frontend documentation files.
+
+## Refresh backend copies
+
+Run these commands from the repository root in PowerShell. The frontend root is
+`L:\voting-app\frontend`; replace it with your checkout path if it differs.
+
+```powershell
+$backendRoot = "L:\voting-app\backend"
+$frontendRoot = "L:\voting-app\frontend"
+
+Copy-Item -LiteralPath "$backendRoot\docs\api.md" `
+  -Destination "$frontendRoot\docs\api-reference.md" -Force
+Copy-Item -LiteralPath "$backendRoot\docs\error-keys.md" `
+  -Destination "$frontendRoot\docs\reference\error-keys.md" -Force
+Copy-Item -LiteralPath "$backendRoot\src\shared" `
+  -Destination "$frontendRoot\docs\reference\backend-shared" -Recurse -Force
+Copy-Item -LiteralPath "$backendRoot\docs\test-vectors" `
+  -Destination "$frontendRoot\docs\test-vectors" -Recurse -Force
+```
+
+`docs/api-reference.md` is the canonical frontend API reference. Refresh it
+from `backend/docs/api.md`; do not copy the retired `docs/reference/api.md`.
+Run `pnpm check:docs` after refreshing copies to verify local Markdown links.
 
 ## End-to-end tests
 
@@ -58,6 +86,16 @@ The test projects use a Pixel 7 mobile viewport and Desktop Chrome. Test data
 uses unique usernames and station names. Playwright creates data but
 deliberately does not delete it.
 
+Set `ENABLE_EMAIL_VERIFICATION=false` on the target backend for E2E runs. If
+signup reports email verification required, Playwright skips the journey with
+a clear message instead of waiting indefinitely.
+
+Cloudinary in E2E uses `PLAYWRIGHT_CLOUDINARY_MODE=mock` by default. Mock mode
+intercepts both the sign endpoint and Cloudinary upload request. Set
+`PLAYWRIGHT_CLOUDINARY_MODE=real` to use the real backend sign endpoint; the
+browser upload request is also not intercepted, so the test requires working
+backend Cloudinary variables and a live mockable upload environment.
+
 If `/api/v1/health` is not reachable at `PLAYWRIGHT_API_BASE`, all E2E specs
 skip with a clear backend-not-reachable message. The Restricted
 roster-to-ballot browser journey remains skipped until the backend integration
@@ -79,6 +117,8 @@ this file. Select one API mode:
 # Same-origin requests through the Next.js rewrite
 NEXT_PUBLIC_API_MODE=proxy
 API_PROXY_TARGET=http://localhost:8787
+# Optional server-only shared secret for the API proxy
+API_PROXY_SECRET=
 
 # Or call the API origin directly from the browser
 # NEXT_PUBLIC_API_MODE=direct
@@ -93,6 +133,10 @@ Replace the example host/port with the local API URL printed by the backend
 development server. `API_PROXY_TARGET` is server-only and is used only in proxy
 mode. Next.js rewrites `/api/v1/*` to that target; rewritten responses,
 including `Set-Cookie`, are returned through the same-origin response.
+If `API_PROXY_SECRET` is set, the frontend proxy adds `x-proxy-secret` to
+`/api/v1/*` requests. The value is server-only and is never exposed to browser
+bundles. If it is missing, the header is omitted and the frontend emits one
+warning; the backend falls back to its default behavior.
 `NEXT_PUBLIC_API_URL` is required in direct mode and must be an origin accepted
 by the backend's credentialed CORS allowlist.
 

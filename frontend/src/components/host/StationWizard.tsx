@@ -44,6 +44,8 @@ import { ImageUploader } from "./ImageUploader";
 import { RosterImportStep } from "./RosterImportStep";
 import { DispatchPanel } from "./DispatchPanel";
 import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
+import { publicStationUrl } from "@/lib/host/public-station-url";
+import { isPaymentRequiredApiError } from "@/lib/billing/payment-required";
 
 type CategoryDto = NonNullable<StationDto["categories"]>[number];
 type CandidateDto = NonNullable<CategoryDto["candidates"]>[number];
@@ -645,7 +647,7 @@ export function StationWizard({
       await stationsApi.configureVoting(activeStationId, voting);
       const response = await stationsApi.launch(activeStationId);
       setLaunchResult({
-        shareLink: response.shareLink,
+        shareLink: publicStationUrl(response.publicId),
         ...(response.warningKey ? { warningKey: response.warningKey } : {}),
       });
       setStation(response.station);
@@ -659,11 +661,7 @@ export function StationWizard({
       setLaunchOpen(false);
       setDirty(false);
     } catch (failure) {
-      if (
-        failure instanceof ApiError &&
-        (failure.key === "errors.payment.required" ||
-          failure.status === 402)
-      ) {
+      if (isPaymentRequiredApiError(failure)) {
         setPaymentGateOpen(true);
         setLaunchOpen(false);
         setBusy(false);
@@ -683,23 +681,36 @@ export function StationWizard({
     }
   }
 
-  function discardSavedDraft() {
+  async function discardSavedDraft() {
+    setBusy(true);
+    setError(null);
     try {
-      discardStationDraft();
+      if (resumePrompt?.stationId) {
+        await stationsApi.deleteStation(resumePrompt.stationId);
+      }
+      try {
+        discardStationDraft();
+      } catch {
+        setError("station.draft.storageUnavailable");
+        setResumeOpen(false);
+        return;
+      }
       setResumePrompt(null);
       setResumeOpen(false);
-      if (initialStationId && station) {
-        applyStation(station, initialStationId);
-      } else {
-        setDraft(freshDraft());
-        setPersistDraft(false);
-        setCategories([]);
-        setStation(null);
-      }
+      setDraft(freshDraft());
+      setPersistDraft(false);
+      setCategories([]);
+      setStation(null);
+      setLogoPublicId(null);
+      setCandidateImageUrl(null);
+      setCandidateModalOpen(false);
+      setLocked(false);
       setDirty(false);
-    } catch {
-      setError("station.draft.storageUnavailable");
+    } catch (failure) {
+      setError(errorKey(failure));
       setResumeOpen(false);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -1346,7 +1357,7 @@ export function StationWizard({
         onClose={() => {
           if (resumePrompt) void restoreDraft(resumePrompt);
         }}
-        onConfirm={discardSavedDraft}
+        onConfirm={() => void discardSavedDraft()}
         title={t("station.resumeTitle")}
         description={t("station.resumeDescription")}
         cancelLabel={t("station.resumeDraft")}

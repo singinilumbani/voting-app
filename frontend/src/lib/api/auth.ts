@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PASSWORD_POLICY } from "@/lib/shared";
 import { apiFetch, apiFetchWithStatus } from "./client";
 import {
   authStatusSchema,
@@ -9,7 +10,10 @@ import {
 
 const credentialsSchema = z.object({
   username: z.string().min(3).max(80),
-  password: z.string().min(12).max(256),
+  password: z
+    .string()
+    .min(PASSWORD_POLICY.minimumLength)
+    .max(PASSWORD_POLICY.maximumLength),
 });
 
 const signupSchema = credentialsSchema.extend({
@@ -31,7 +35,10 @@ const profileInputSchema = z
   .refine((value) => value.username !== undefined || value.email !== undefined);
 const passwordChangeSchema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: z.string().min(12).max(256),
+  newPassword: z
+    .string()
+    .min(PASSWORD_POLICY.minimumLength)
+    .max(PASSWORD_POLICY.maximumLength),
 });
 const tierChangeSchema = z.object({
   accountType: z.enum(["TEMPORARY", "LONG_TERM"]),
@@ -80,7 +87,10 @@ export const authApi = {
     const body = z
       .object({
         token: z.string().min(1),
-        password: z.string().min(12).max(256),
+        password: z
+          .string()
+          .min(PASSWORD_POLICY.minimumLength)
+          .max(PASSWORD_POLICY.maximumLength),
       })
       .parse(input);
     return apiFetch("/api/v1/host/auth/reset-password", authStatusSchema, {

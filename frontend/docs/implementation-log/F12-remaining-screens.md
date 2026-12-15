@@ -31,7 +31,7 @@ payment gate, audit every inventory item, and verify route/navigation coverage.
 - No `react-icons` package was added because the dependency list does not include
   it and no approved provider-icon dependency is present. Provider badges use
   translated text and existing styling.
-- PayChangu integration endpoints are not documented in `docs/reference/api.md`,
+- OneKhusa integration endpoints are not documented in `docs/reference/api.md`,
   so the billing UI is ready for integration but does not invent API calls.
 - The payment gate opens when launch returns a payment-required key or HTTP 402.
 - The route smoke test validates every documented route file and renders the
@@ -65,7 +65,7 @@ payment gate, audit every inventory item, and verify route/navigation coverage.
 
 ## Manual steps
 
-- Set `NEXT_PUBLIC_ENABLE_PAYMENTS=true` only after a PayChangu integration and
+- Set `NEXT_PUBLIC_ENABLE_PAYMENTS=true` only after a OneKhusa integration and
   approved backend payment endpoints are available.
 - Verify premium monthly/annual products and Pay-per-use pricing with finance.
 - Test payment gate behavior after launch receives a payment-required response.
@@ -73,7 +73,7 @@ payment gate, audit every inventory item, and verify route/navigation coverage.
 
 ## Open questions
 
-- Exact PayChangu checkout, payment-status, and receipt endpoints were not in
+- Exact OneKhusa checkout, payment-status, and receipt endpoints were not in
   the API reference.
 - Payment state transitions should use real backend state once payments are
   enabled.

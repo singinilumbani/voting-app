@@ -42,14 +42,14 @@ This platform is a multi-tenant, cloud-based web application tailored for the Ma
 | --- | --- | --- |
 | Frontend Framework | Next.js (App Router), hosted on Vercel | Server-Side Rendering (SSR) and React Server Components for optimal performance on low-bandwidth Malawian networks (3G/4G). |
 | Design System & Styling | Material Design 3 (M3) + TailwindCSS v4 | Adheres to Material Design 3 principles (dynamic color system, surface tones, elevation, layout grids) combined with TailwindCSS v4 for utility-first styling. |
-| Iconography | Material Icons & React Icons | Material Design Icons for all system, navigation, and UI actions; React Icons exclusively reserved for brand icons (e.g., PayChangu, Airtel, TNM, social media logos). |
+| Iconography | Material Icons & React Icons | Material Design Icons for all system, navigation, and UI actions; React Icons exclusively reserved for brand icons (e.g., OneKhusa, Airtel, TNM, social media logos). |
 | Repository Structure | Unified Codebase (Same Repo) | Built directly within the existing repository created for the original church voting application, extending its codebase into a multi-tenant platform. |
 | Backend Framework | Node.js + Express.js (TypeScript), hosted on Cloudflare Workers | Explicit Object-Oriented Programming (OOP) design patterns (Controllers, Services, Repositories). Express on Workers needs testing; a Workers-native framework is the fallback (section 3.7). |
 | Package Manager | pnpm | Efficient workspace handling for shared TypeScript code (types, phone number normalizer) between frontend and backend. |
 | Local Database Engine | Local PostgreSQL (localhost:5432) | Used on developer machines for feature testing, storing vote\_app\_dev and vote\_app\_test. |
 | Cloud Database Engine | PostgreSQL on Neon DB | Serverless Postgres for live deployments: staging\_db for the beta now, production\_db later. |
 | Media Management | Cloudinary | Direct browser-signed uploads for candidate images to minimize backend CPU overhead. All assets are stored in the Cloudinary folder named voting-app (a configuration setting). |
-| Payment Gateway | PayChangu API (post-beta) | Local Malawian payment aggregator supporting Airtel Money, TNM Mpamba, and Cards. |
+| Payment Gateway | OneKhusa (unverified; integration deferred) | Owner notes name OneKhusa; provider and API claims remain unverified. |
 | Transactional Email | Provider to be selected (any free tier) | Host account emails only: verification (post-beta), lifecycle warnings, and password resets. |
 | Messaging Scope | Zero Voter Emails | No emails are ever dispatched to voters. |
 
@@ -78,7 +78,7 @@ The user interface follows Material Design 3 surface and color role specificatio
   - Interfaces with PostgreSQL via Prisma or Drizzle ORM.
   - Dynamically connects to the local or cloud database depending on the active environment (.env.local).
   - Issues and verifies voter tokens, runs the approval workflow, and sends host account emails.
-  - Handles transaction verification and webhook listeners from the PayChangu API (post-beta).
+  - OneKhusa transaction verification and webhook details remain unverified and deferred.
 
 ### 3.4 Front-End Reusable Component Architecture
 
@@ -124,7 +124,7 @@ The project uses an issue-driven Git workflow mapped across environment tiers:
                      [ Production Branch: main ] --> Neon DB (production_db, official URL)
 ```
 
-- **Feature branches (feature/#issue-id-description):** created from dev for each issue or feature card (for example feature/#14-paychangu-webhooks). All daily development happens here.
+- **Feature branches (feature/#issue-id-description):** created from dev for each issue or feature card (for example feature/#14-onekhusa-webhooks). All daily development happens here.
 - **Beta / staging branch (dev):** the primary integration branch. Merges into dev trigger an automated Vercel deployment to the beta environment (beta.yourplatform.mw).
 - **Production branch (main):** production-ready code. Merges from dev into main trigger deployment to the official domain (yourplatform.mw). This tier is not provisioned during the beta.
 - Database migrations run against the local test database first, then staging. Production receives them only after staging passes. Each tier has its own secrets.
@@ -474,14 +474,14 @@ Voter side (Public Poll) and shared:
 
 ## 8. Business Model & Payment Integration Strategy
 
-### 8.1 Payment Gateway: PayChangu (Malawi)
+### 8.1 Payment Gateway: OneKhusa (Unverified)
 
-- PayChangu provides API integration for mobile money collection across Airtel Money and TNM Mpamba, alongside bank cards (VISA/Mastercard).
-- Payments are post-beta. When enabled, a payment gate dialog appears before registration or voting can open (section 4.8), offering Pay-per-use or Premium with provider badges.
+- OneKhusa is the gateway named by the owner's v4 notes. Provider coverage, API endpoints and integration claims are unverified and remain deferred.
+- Payments stay disabled until a separate OneKhusa research and integration pack supplies an approved backend contract.
 
 ### 8.2 Tiered Pricing Structure
 
-- **Pay-Per-Use (Single Election Pass):** for one-off church elections and annual student guild polls. A one-time fee via PayChangu per election cycle. Live data is available during the event; results and registered data remain accessible 7 to 14 days post-election before automatic purging.
+- **Pay-Per-Use (Single Election Pass):** the owner notes a one-time election pass; pricing, checkout, retention and fulfillment details remain unverified.
 - **Premium Subscription (Institutional Plan):** for larger organizations, recurring event managers and research agencies. A monthly or annual subscription with permanent archiving of past election records, candidate statistics and historical voter demographics.
 
 ## 9. Database Entity Relationship Overview (Conceptual)
@@ -509,7 +509,7 @@ Voter side (Public Poll) and shared:
 - Security layer: device signals as flags and soft limits, mobile-only toggle, rate limits and lockouts.
 - Host Live Analytics Dashboard (real-time sync, KPI cards, leaderboards, audit logs).
 - Cloudinary client-side upload signature setup.
-- PayChangu payment integration and webhooks (post-beta).
+- OneKhusa payment integration and webhooks (post-beta).
 
 ## 11. System Defaults, Fallbacks & Deferred Features
 
@@ -539,7 +539,7 @@ Voter side (Public Poll) and shared:
 - Chichewa and Tumbuka language toggles (strings are already isolated in locales/en.json).
 - SMS token delivery, because of carrier gateway costs.
 - Custom customization themes.
-- Host email verification and PayChangu payments stay post-beta.
+- Host email verification and OneKhusa payments stay post-beta.
 
 ### 11.4 Items to Confirm
 
@@ -550,13 +550,10 @@ Voter side (Public Poll) and shared:
 
 ## 12. Technical Recommendations & Deep-Search Guidelines
 
-### 12.1 PayChangu Payment Integration Best Practices (Post-Beta)
+### 12.1 OneKhusa Integration Notes (Unverified)
 
-- **Integration modality:** use Hosted Standard Checkout (POST /payment) for web-based host subscription payments and election fee settlements, to delegate PCI-DSS compliance and payment form hosting to PayChangu. Use the Direct Mobile Money API (POST /mobile-money/payments/initialize) only for native mobile applications or embedded checkout experiences.
-- **Mobile money operator references:** Airtel Money 20be6c20-adeb-4b5b-a7ba-0769820df4fb; TNM Mpamba 27494cb5-ba9e-437f-a114-4e7a7686bcca; Changu Wallet 550c35a2-86aa-4590-9931-8f23e664cee9.
-- **Server-side verification:** never trust client-side redirects or success callbacks alone. Verify transaction finality with GET https://api.paychangu.com/verify-payment/{tx\_ref} for standard sessions, or GET https://api.paychangu.com/mobile-money/payments/{chargeId}/verify for direct mobile charges.
-- **Webhook security:** implement a dedicated endpoint. Authenticate each webhook by calculating an HMAC-SHA256 hash on the raw unparsed JSON payload with your API secret key and comparing it to the signature field using a constant-time check. Return HTTP 200 OK immediately to stop PayChangu's retry backoff.
-- **Idempotency and fulfillment rules:** assign unique, non-sequential tx\_ref values per checkout attempt. Before enabling polling station features, validate that the transaction reference matches a local record, the status is strictly success or successful, the currency matches (MWK or USD), and the amount paid is at least the required fee.
+- No OneKhusa endpoint, provider, checkout, verification, webhook or receipt contract is approved by this frontend sync.
+- Do not implement payment calls or provider claims until the separate OneKhusa research and integration pack supplies an approved backend contract.
 
 ### 12.2 Voting Platform Security & Architecture Best Practices
 

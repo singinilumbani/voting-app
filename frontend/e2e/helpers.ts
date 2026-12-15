@@ -52,35 +52,50 @@ export async function signupHost(
     .fill(`Aa1!${username}Secure`);
   await page.getByRole("checkbox", { name: /Terms of Use/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL(/\/host(?:\/|$)/, { timeout: 30_000 });
+  await Promise.race([
+    page.waitForURL(/\/host(?:\/|$)/, { timeout: 30_000 }),
+    page.waitForURL(/\/verify-email-pending(?:\/|$)/, {
+      timeout: 30_000,
+    }),
+  ]);
+  if (/\/verify-email-pending(?:\/|$)/.test(page.url())) {
+    test.skip(
+      true,
+      "Email verification is required. Set ENABLE_EMAIL_VERIFICATION=false on the target backend for Playwright E2E runs.",
+    );
+  }
 }
 
 export async function mockCloudinaryUpload(page: Page): Promise<void> {
-  await page.route("**/api/v1/host/stations/*/uploads/sign", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        cloudName: "demo",
-        apiKey: "e2e-api-key",
-        timestamp: Math.floor(Date.now() / 1000),
-        signature: "e2e-signature",
-        publicId: "dev/staging/e2e/e2e-draft/e2e-candidate",
-        assetFolder: "voting-app/dev/staging/e2e/e2e-draft",
-        uploadPreset: "candidate_photo_signed",
-        maxBytes: 2097152,
-      }),
+  const cloudinaryMode =
+    process.env.PLAYWRIGHT_CLOUDINARY_MODE ?? "mock";
+  if (cloudinaryMode === "mock") {
+    await page.route("**/api/v1/host/stations/*/uploads/sign", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          cloudName: "demo",
+          apiKey: "e2e-api-key",
+          timestamp: Math.floor(Date.now() / 1000),
+          signature: "e2e-signature",
+          publicId: "dev/staging/e2e/e2e-draft/e2e-candidate",
+          assetFolder: "voting-app/dev/staging/e2e/e2e-draft",
+          uploadPreset: "candidate_photo_signed",
+          maxBytes: 2097152,
+        }),
+      });
     });
-  });
-  await page.route("https://api.cloudinary.com/**", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        public_id: "dev/staging/e2e/e2e-draft/e2e-candidate",
-      }),
+    await page.route("https://api.cloudinary.com/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          public_id: "dev/staging/e2e/e2e-draft/e2e-candidate",
+        }),
+      });
     });
-  });
+  }
 }
 
 export async function createAndLaunchOpenStation(

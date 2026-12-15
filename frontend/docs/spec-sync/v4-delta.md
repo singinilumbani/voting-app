@@ -25,7 +25,7 @@ Save this file as `docs/spec-sync/v4-delta.md` in **both** `backend/` and `front
 | D9 | Retention | 7 days (7 to 14 for pay-per-use) | 3 to 5 days after the election for temporary accounts, pay-per-use and non-premium results | ADJUST | both |
 | D10 | Wizard | Step 0 basics, Step 1 positions, Step 2 nominees, Step 3 registration, Step 4 voting window | Step 1 group details and categories, Step 2 candidates, Step 3 roster, Step 4 dispatch, roster lock and voting window | REPLACE | frontend (backend: endpoints) |
 | D11 | Analytics | Turnout equals ballots over approved voters | Turnout equals ballots over the roster size; invitation progress is shown | ADJUST | both |
-| D12 | Payments | PayChangu (planned, never integrated) | OneKhusa (details in spec sections 7 and 10.1) | REPLACE wording; integration is a separate pack | both |
+| D12 | Payments | Legacy gateway (planned, never integrated) | OneKhusa (details in spec sections 7 and 10.1) | REPLACE wording; integration is a separate pack | both |
 | D13 | Spreadsheet handling | Phone list parser | Excel and CSV roster parsing | NEW (client parses, server validates rows) | both |
 
 ## 2. Detailed requirements and decided resolutions

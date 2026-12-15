@@ -6,8 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { StationDto } from "@/lib/api/schemas";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ActivityLog, StationDto } from "@/lib/api/schemas";
 import { stationsApi } from "@/lib/api/stations";
 import { StationDetail } from "./StationDetail";
 
@@ -47,7 +47,7 @@ function renderDetail(
     | "candidates"
     | "analytics"
     | "settings" = "overview",
-  activity: { eventType?: string; createdAt?: string }[] = [],
+  activity: ActivityLog["activity"] = [],
 ) {
   vi.spyOn(stationsApi, "get").mockResolvedValue({ station });
   vi.spyOn(stationsApi, "activityLog").mockResolvedValue({ activity });
@@ -61,8 +61,13 @@ function renderDetail(
   );
 }
 
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://localhost:3000");
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   pushMock.mockReset();
 });
 
@@ -94,26 +99,80 @@ describe("station detail", () => {
     expect(candidates).toHaveFocus();
   });
 
-  it("shows host activity events and filters out vote events", async () => {
+  it("shows host activity events and a generic label for unknown types", async () => {
+    vi.stubEnv("NODE_ENV", "development");
     renderDetail(sampleStation, "overview", [
       {
+        id: "00000000-0000-4000-8000-000000000001",
+        pollingStationId: "00000000-0000-4000-8000-000000000006",
+        actorUserId: null,
         eventType: "CANDIDATE_ADDED",
         createdAt: "2026-11-20T08:00:00.000Z",
       },
-      { eventType: "VOTE_CAST", createdAt: "2026-11-20T08:01:00.000Z" },
+      {
+        id: "00000000-0000-4000-8000-000000000002",
+        pollingStationId: "00000000-0000-4000-8000-000000000006",
+        actorUserId: null,
+        eventType: "VOTE_CAST",
+        createdAt: "2026-11-20T08:01:00.000Z",
+      },
     ]);
 
     expect(await screen.findByText("A candidate was added.")).toBeVisible();
-    expect(screen.queryByText("VOTE_CAST")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Unknown activity: VOTE_CAST"),
+    ).toBeVisible();
   });
 
   it("builds the share link from the current public app address", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.example.test");
     renderDetail(sampleStation);
     expect(
       await screen.findByDisplayValue(
-        `${window.location.origin}/s/public-station-6`,
+        "https://app.example.test/s/public-station-6",
       ),
     ).toBeVisible();
+  });
+
+  it("shows unsent invitation count and confirms start voting", async () => {
+    vi.spyOn(stationsApi, "configureVoting").mockResolvedValue({
+      station: sampleStation,
+    });
+    const startVoting = vi
+      .spyOn(stationsApi, "startVoting")
+      .mockResolvedValueOnce({
+        requiresConfirmation: true,
+        warningKey: "warnings.station.pending_invitations",
+        pendingCount: 7,
+        unsentCount: 7,
+      })
+      .mockResolvedValueOnce({
+        requiresConfirmation: false,
+        station: { ...sampleStation, status: "OPEN" },
+      });
+    renderDetail(sampleStation);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Start voting" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Start voting",
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Start voting" }),
+    );
+    expect(
+      await within(dialog).findByText("7 members are not yet SENT."),
+    ).toBeVisible();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: "Confirm and start voting",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(startVoting).toHaveBeenNthCalledWith(2, "station-6", true),
+    );
   });
 
   it("allows candidate create, edit, and remove only in DRAFT", async () => {

@@ -55,6 +55,7 @@ The public share-link path is `/s/:publicId` relative to `APP_BASE_URL`.
 | `POST` | `/api/v1/host/stations/:stationId/start-voting` | No body/`{}` returns warning; `{ "confirm": true }` opens | Warning includes unsent invitation count |
 | `DELETE` | `/api/v1/host/stations/:stationId` | None | DRAFT only; transactionally deletes station-owned records and attempts Cloudinary prefix purge |
 | `POST` | `/api/v1/host/stations/:stationId/cancel` | `{ confirm?: "CANCEL" }` | OPEN cancellation requires confirmation |
+| `GET` | `/api/v1/host/stations/:stationId/activity-log` | None | Station activity list |
 
 Opening Restricted stations requires a title, at least one category with two candidates, and at least one roster member.
 
@@ -92,6 +93,22 @@ The activity-log `eventType` enum contains only the event types the backend writ
 
 - `CANDIDATE_ADDED`
 - `CANDIDATE_EDITED`
+
+`GET /api/v1/host/stations/:stationId/activity-log` returns:
+
+```json
+{
+  "activity": [
+    {
+      "id": "UUID",
+      "pollingStationId": "UUID",
+      "actorUserId": "UUID | null",
+      "eventType": "CANDIDATE_ADDED | CANDIDATE_EDITED",
+      "createdAt": "UTC timestamp"
+    }
+  ]
+}
+```
 
 Station deletion and draft/category/candidate lifecycle do not create approval or registration events.
 

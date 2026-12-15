@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/primitives";
 import { useT } from "@/lib/i18n";
 import { usePollingInterval } from "@/lib/polling";
+import { AbstainLeaderboardRow } from "@/components/ui/AbstainLeaderboardRow";
 
 const analyticsPollIntervalMs = 4_000;
 const analyticsMaxPollIntervalMs = 30_000;
@@ -396,11 +397,15 @@ export function CategoryLeaderboardCard({
       <header className="analytics-category__header">
         <h3>{category.title}</h3>
       </header>
-      {category.candidates.length > 0 ? (
+      {category.candidates.length > 0 || category.abstainCount > 0 ? (
         <ol className="analytics-leaderboard">
           {category.candidates.map((candidate) => (
             <LeaderboardBar key={candidate.candidateId} candidate={candidate} />
           ))}
+          <AbstainLeaderboardRow
+            count={category.abstainCount}
+            percentage={category.abstainPercent}
+          />
         </ol>
       ) : (
         <p>{t("analytics.noResults")}</p>

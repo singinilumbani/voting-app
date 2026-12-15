@@ -2,7 +2,7 @@ export const MAX_ORIGINAL_IMAGE_BYTES = 15 * 1024 * 1024;
 
 export async function prepareSquareImage(
   file: File,
-  maxBytes = 2 * 1024 * 1024,
+  maxBytes: number,
 ): Promise<Blob> {
   if (file.size > MAX_ORIGINAL_IMAGE_BYTES) {
     throw new Error("station.image.tooLarge");

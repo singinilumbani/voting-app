@@ -16,7 +16,7 @@ describe("prepareSquareImage", () => {
       { type: "image/png" },
     );
 
-    await expect(prepareSquareImage(file)).rejects.toThrow(
+    await expect(prepareSquareImage(file, 2 * 1024 * 1024)).rejects.toThrow(
       "station.image.tooLarge",
     );
   });

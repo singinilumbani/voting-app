@@ -23,6 +23,7 @@ import { useT } from "@/lib/i18n";
 import { discardStationDraft } from "@/lib/host/station-draft";
 import { useStationDraft } from "@/lib/host/use-station-draft";
 import { useCurrentTime } from "@/lib/host/use-current-time";
+import { isPaymentRequired } from "@/lib/billing/payment-required";
 
 const filters = [
   "All",
@@ -100,7 +101,7 @@ function AccountWarningBanners({ host }: StationDashboardProps) {
             {t("station.inactivityWarning")}
           </M3Banner>
         )}
-      {host.plan.toUpperCase() === "PAYMENT_REQUIRED" && (
+      {isPaymentRequired(host) && (
         <M3Banner variant="error">{t("station.paymentRequired")}</M3Banner>
       )}
     </div>

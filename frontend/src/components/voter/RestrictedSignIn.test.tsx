@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicStationDto } from "@/lib/api/schemas";
+import { ApiError } from "@/lib/api/client";
+import { votingApi } from "@/lib/api/voting";
 import { RestrictedSignIn } from "./RestrictedSignIn";
 
 const push = vi.fn();
@@ -32,6 +34,7 @@ function enterCredentials(email: string, token = "TK-K7QM-2XD9-4HNP") {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   window.localStorage.clear();
   window.sessionStorage.clear();
   push.mockReset();
@@ -101,6 +104,23 @@ describe("RestrictedSignIn", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Try again in 15 minutes.",
     );
+  });
+
+  it("does not fall back to alternative lockout parameter names", async () => {
+    vi.spyOn(votingApi, "enterBallot").mockRejectedValue(
+      new ApiError({
+        key: "errors.vote.tokenLocked",
+        params: { wait_minutes: 30 },
+        status: 423,
+      }),
+    );
+    render(<RestrictedSignIn publicId="station-one" station={station} />);
+    enterCredentials("locked@example.test");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many unsuccessful attempts. This sign-in is temporarily locked.",
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent("30 minutes");
   });
 
   it("offers results when the API says the member has already voted", async () => {

@@ -17,18 +17,31 @@ Do not deploy from this repository workspace yourself.
 
 Add these in **Project Settings > Environment Variables**:
 
-| Variable | Beta value | Scope |
-| --- | --- | --- |
-| `NEXT_PUBLIC_ENV` | `staging` | Production and Preview |
-| `NEXT_PUBLIC_APP_URL` | `https://beta.yourplatform.mw` or the actual beta frontend origin | Production and Preview |
-| `NEXT_PUBLIC_API_MODE` | `proxy` | Production and Preview |
-| `API_PROXY_TARGET` | `https://<beta-worker>.workers.dev` | Production and Preview |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Beta Cloudinary cloud name | Production and Preview |
-| `NEXT_PUBLIC_ENABLE_PAYMENTS` | `false` | Production and Preview |
-| `NEXT_PUBLIC_ENABLE_MOCKS` | `false` | Production and Preview |
+| Variable | Purpose | Local | Beta | Official | Secret |
+| --- | --- | --- | --- | --- | --- |
+| `NEXT_PUBLIC_ENV` | Public environment label | `development` | `staging` | `production` | No |
+| `NEXT_PUBLIC_APP_URL` | Public frontend origin | `http://localhost:3000` | Beta frontend origin | Official frontend origin | No |
+| `NEXT_PUBLIC_API_MODE` | Proxy or direct backend mode | `proxy` | `proxy` | `proxy` | No |
+| `NEXT_PUBLIC_API_URL` | Direct backend origin | `http://localhost:8787` or unset | Unset in proxy mode | Unset in proxy mode | No |
+| `API_PROXY_TARGET` | Worker origin for server rewrites | `http://localhost:8787` | Beta Worker URL | Official Worker URL | No |
+| `API_PROXY_SECRET` | Server-to-Worker shared secret | Optional local value | Recommended beta value | Recommended official value | Yes |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Cloudinary delivery cloud name | Local/test cloud name | Beta cloud name | Official cloud name | No |
+| `NEXT_PUBLIC_ENABLE_MOCKS` | Browser MSW initialization | `true` or `false` | `false` | `false` | No |
+| `NEXT_PUBLIC_ENABLE_PAYMENTS` | Enables payment UI/network code | `false` | `false` | `false` until integration | No |
+| `MOCK_PUBLIC_CONFIG` | Server Lighthouse public-config mock | `1` only outside production | Optional unset/`0` | Must be unset/`0` | No |
+| `PLAYWRIGHT_APP_URL` | Playwright target frontend | `http://localhost:3000` | Optional | Optional | No |
+| `PLAYWRIGHT_API_BASE` | Playwright target backend | `http://localhost:8787` | Optional | Optional | No |
+| `PLAYWRIGHT_CLOUDINARY_MODE` | E2E Cloudinary mock or real mode | `mock` | `mock` or `real` | `mock` or `real` | No |
+| `LIGHTHOUSE_APP_URL` | Lighthouse target URL | `http://localhost:3000` | Optional external run | Optional external run | No |
+| `LIGHTHOUSE_SERVER` | Lighthouse starts or uses external server | `local` | Optional external | Optional external | No |
 
 Replace placeholder origins before deployment. Never put secrets in
 `NEXT_PUBLIC_*` values.
+
+When `API_PROXY_SECRET` is configured, the frontend sends `x-proxy-secret`
+only on `/api/v1/*` requests. Generate the value outside the frontend and set
+the exact same value as `PROXY_SHARED_SECRET` on the Worker. If the frontend
+secret is missing, no header is sent and one startup warning is emitted.
 
 ## Ignoring unchanged frontend builds
 
@@ -36,7 +49,7 @@ Because the frontend is the repository's workspace root for this project, use
 Vercel's **Ignored Build Step** setting. Set it to the command:
 
 ```sh
-git diff HEAD^ HEAD --quiet -- frontend
+git diff HEAD^ HEAD --quiet -- .
 ```
 
 Vercel documentation describes unchanged monorepo builds and automatic skipping
@@ -48,9 +61,19 @@ control:
 - https://vercel.com/docs/deployments/skipping-a-build
 
 In shell terms, exit `0` to skip and exit `1` to build. `git diff` checks whether
-the last commit changed `frontend/**`. New monorepo projects may also skip
-unaffected projects automatically, but do not rely on that replacement for
-explicit frontend-only preview policy.
+the last commit changed files under the configured frontend project root.
+Confirm this command in Vercel project settings before relying on it.
+
+The current Vercel syntax is verified from the official static configuration
+documentation for `ignoreCommand` in `vercel.json`. Confirm the setting in the
+Vercel project dashboard after deployment:
+
+```json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "ignoreCommand": "git diff HEAD^ HEAD --quiet -- ."
+}
+```
 
 ## Hobby plan
 

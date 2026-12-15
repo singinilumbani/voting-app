@@ -188,6 +188,14 @@ export const stationsApi = {
       { method: "POST" },
     );
   },
+  deleteStation(stationId: string) {
+    const id = idSchema.parse(stationId);
+    return apiFetch(
+      `/api/v1/host/stations/${encodeURIComponent(id)}`,
+      z.undefined(),
+      { method: "DELETE" },
+    );
+  },
   signUpload(
     stationId: string,
     input: {

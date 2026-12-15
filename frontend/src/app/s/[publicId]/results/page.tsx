@@ -13,6 +13,7 @@ import {
   StatusBadge,
 } from "@/components/ui/primitives";
 import { useT } from "@/lib/i18n";
+import { AbstainLeaderboardRow } from "@/components/ui/AbstainLeaderboardRow";
 
 type ResultCategory = Awaited<ReturnType<typeof votingApi.results>>[number];
 
@@ -20,25 +21,9 @@ export function ResultsCategory({
   category,
 }: Readonly<{ category: ResultCategory }>) {
   const t = useT();
-  const abstainResult = category.results.find(
-    (result) => result.candidateId === "ABSTAIN",
-  );
-  const abstentions = category.abstentions ?? abstainResult?.count;
   const candidateResults = category.results.filter(
     (result) => result.candidateId !== "ABSTAIN",
   );
-  const total =
-    candidateResults.reduce((sum, item) => sum + item.count, 0) +
-    (abstentions ?? 0);
-  const highestCount = Math.max(
-    0,
-    ...candidateResults.map((item) => item.count),
-    abstentions ?? 0,
-  );
-  const abstentionPercentage =
-    abstentions !== undefined && total > 0
-      ? (abstentions / total) * 100
-      : 0;
 
   return (
     <M3Card as="section" className="voter-results__category">
@@ -49,14 +34,12 @@ export function ResultsCategory({
             candidateResults.find(
               (item) => item.candidateId === candidate.id,
             )?.count ?? 0;
-          const tied =
-            count > 0 &&
-            highestCount > 0 &&
-            candidateResults.filter((item) => item.count === highestCount)
-              .length > 1 &&
-            count === highestCount;
-          const leader = count === highestCount && count > 0;
-          const percentage = total > 0 ? (count / total) * 100 : 0;
+          const result = candidateResults.find(
+            (item) => item.candidateId === candidate.id,
+          );
+          const leader = result?.isLeader ?? false;
+          const tied = result?.isTie ?? false;
+          const percentage = result?.percentage ?? 0;
           return (
             <li
               className="analytics-leaderboard__candidate"
@@ -96,25 +79,10 @@ export function ResultsCategory({
             </li>
           );
         })}
-        {abstentions !== undefined && (
-          <li className="analytics-leaderboard__candidate" key="abstentions">
-            <div className="analytics-leaderboard__candidate-meta">
-              <strong>{t("voter.ballot.abstain")}</strong>
-              <span>
-                {t("analytics.candidateResult", {
-                  percentage: abstentionPercentage.toFixed(1),
-                  count: abstentions,
-                })}
-              </span>
-            </div>
-            <div className="analytics-leaderboard__bar">
-              <span
-                className="analytics-leaderboard__bar-fill"
-                style={{ width: `${abstentionPercentage}%` }}
-              />
-            </div>
-          </li>
-        )}
+        <AbstainLeaderboardRow
+          count={category.abstainCount}
+          percentage={category.abstainPercent}
+        />
       </ol>
     </M3Card>
   );

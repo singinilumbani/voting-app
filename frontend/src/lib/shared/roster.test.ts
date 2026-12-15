@@ -45,4 +45,53 @@ describe("roster validation vectors", () => {
       email: "mary+vote@example.com",
     });
   });
+
+  it("removes control characters and normalizes a plus-address email", () => {
+    expect(
+      normalizeRosterRow({
+        firstName: "\u0000Mary\u001F",
+        lastName: "  Phiri\t",
+        email: " Mary+vote@Example.COM ",
+      }),
+    ).toEqual({
+      firstName: "Mary",
+      lastName: "Phiri",
+      email: "mary+vote@example.com",
+    });
+  });
+
+  it("accepts 100-character names and rejects 101-character names", () => {
+    const hundred = "A".repeat(100);
+    expect(
+      validateRosterRow({
+        firstName: hundred,
+        lastName: hundred,
+        email: "member@example.com",
+      }).errors,
+    ).toEqual([]);
+    expect(
+      validateRosterRow({
+        firstName: "A".repeat(101),
+        lastName: hundred,
+        email: "member@example.com",
+      }).errors,
+    ).toEqual(["TOO_LONG"]);
+  });
+
+  it("rejects practical-email syntax outside the vector cases", () => {
+    expect(
+      validateRosterRow({
+        firstName: "Mary",
+        lastName: "Phiri",
+        email: "mary..phiri@example.com",
+      }).errors,
+    ).toEqual(["INVALID_EMAIL"]);
+    expect(
+      validateRosterRow({
+        firstName: "Mary",
+        lastName: "Phiri",
+        email: "mary@example",
+      }).errors,
+    ).toEqual(["INVALID_EMAIL"]);
+  });
 });

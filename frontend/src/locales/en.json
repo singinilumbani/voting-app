@@ -69,7 +69,7 @@
     "signupStep1": "Step 1 of 2",
     "signupStep2": "Step 2 of 2",
     "passwordRulesTitle": "Password requirements",
-    "passwordRuleLength": "Use at least 12 characters.",
+    "passwordRuleLength": "Use 12 to 128 characters.",
     "passwordStrength": "Password strength",
     "strengthWeak": "Weak",
     "strengthFair": "Fair",
@@ -77,7 +77,7 @@
     "validation": {
       "username": "Use 3 to 80 letters or numbers for your username.",
       "email": "Enter a valid email address.",
-      "password": "Use a password with at least 12 characters.",
+      "password": "Use a password with 12 to 128 characters.",
       "passwordMismatch": "Passwords do not match.",
       "required": "Complete this field."
     },
@@ -313,10 +313,10 @@
       "activityUnavailable": "Station activity is temporarily unavailable.",
       "activityEvents": {
         "CANDIDATE_ADDED": "A candidate was added.",
-        "CANDIDATE_EDITED": "A candidate was edited.",
-        "VOTING_STARTED": "Voting was started.",
-        "STATION_CANCELLED": "The station was cancelled."
+        "CANDIDATE_EDITED": "A candidate was edited."
       },
+      "activityUnknown": "Unknown activity: {type}",
+      "activityUnknownGeneric": "Unknown activity",
       "candidateLock": "Candidates are locked for this station status.",
       "candidateReadOnly": "Candidate information is read-only.",
       "addCandidate": "Add candidate",
@@ -402,7 +402,7 @@
     "viewStationAudit": "View station-wide check-in activity",
     "invitationsTitle": "Invitation progress",
     "viewRoster": "View roster",
-    "auditTitle": "Check-in activity",
+    "auditTitle": "Station-wide check-in activity",
     "auditStationWide": "These are station-wide check-ins and are not linked to candidate or ballot data.",
     "closeAudit": "Close activity",
     "loadingAudit": "Loading check-in activity.",
@@ -479,6 +479,7 @@
     "paymentGateContinue": "Continue to billing"
   },
   "errors": {
+    "unknown": "An unknown error occurred.",
     "internal": "An unexpected error occurred.",
     "auth": {
       "not_configured": "Authentication is temporarily unavailable.",
@@ -488,7 +489,14 @@
       "not_configured": "Analytics are temporarily unavailable."
     },
     "cloudinary": {
-      "not_configured": "Image uploads are temporarily unavailable."
+      "candidate_uuid_required": "The candidate identifier is required for this upload.",
+      "folder_purge_failed": "The image folder could not be deleted.",
+      "not_configured": "Image uploads are temporarily unavailable.",
+      "prefix_purge_failed": "The image prefix could not be deleted.",
+      "rename_failed": "The uploaded image could not be promoted.",
+      "signing_failed": "The image upload could not be signed.",
+      "staging_prefix_invalid": "The staging image path is invalid.",
+      "staging_purge_failed": "The staging image could not be deleted."
     },
     "cors": {
       "origin_denied": "This request origin is not allowed."
@@ -497,10 +505,12 @@
       "account_conflict": "An account already uses those details.",
       "account_deletion_confirmation_required": "Type DELETE to confirm account deletion.",
       "current_password_invalid": "The current password is incorrect.",
+      "email_taken": "An account already uses that email address.",
       "invalid_credentials": "The username or password is incorrect.",
       "rate_limited": "Too many attempts. Try again later.",
       "reset_token_invalid": "The password reset link is invalid or expired.",
       "tier_downgrade_confirmation_required": "Type DELETE to confirm this account change.",
+      "username_taken": "An account already uses that username.",
       "verification_token_invalid": "The verification link is invalid or expired."
     },
     "roster": {
@@ -512,27 +522,56 @@
       "notConfigured": "Roster management is temporarily unavailable.",
       "memberNotFound": "The roster member could not be found.",
       "duplicateExisting": "This email is already in the roster.",
+      "limitReached": "The roster member limit has been reached.",
+      "max_rows": "Import no more than 500 roster rows at a time.",
+      "notRestricted": "Roster management is only available for Restricted stations.",
+      "rate_limited": "Roster changes are temporarily rate limited.",
       "invalidImportResponse": "The import response could not be matched to the uploaded rows."
     },
     "dispatch": {
       "closed": "Invitations cannot be dispatched after the station closes.",
       "notConfigured": "Invitation dispatch is temporarily unavailable.",
       "memberNotFound": "The invitation member could not be found.",
+      "rate_limited": "Invitation dispatch is temporarily rate limited.",
       "tokenGenerationFailed": "The voting invitation could not be created."
+    },
+    "email": {
+      "payload_invalid": "The email payload is invalid.",
+      "payload_secret_missing": "The email payload secret is unavailable.",
+      "permanent": "The email could not be sent.",
+      "temporary": "The email could not be sent temporarily."
     },
     "request": {
       "body_invalid": "The request body is invalid.",
       "body_too_large": "The request is too large.",
       "timeout": "The request took too long. Try again."
     },
+    "rate_limit": {
+      "not_configured": "Rate limiting is temporarily unavailable."
+    },
+    "resource": {
+      "conflict": "The requested resource conflicts with its current state.",
+      "not_found": "The requested resource could not be found."
+    },
+    "route": {
+      "not_found": "The requested route could not be found."
+    },
     "station": {
       "cancel_confirmation_required": "Confirmation is required before cancelling.",
+      "ballot_incomplete": "Complete every category with at least two candidates.",
       "candidate_not_found": "The candidate could not be found.",
+      "candidate_create_failed": "The candidate could not be created.",
       "category_not_found": "The category could not be found.",
+      "category_create_failed": "The category could not be created.",
+      "category_order_invalid": "The category order is invalid.",
+      "create_failed": "The polling station could not be created.",
+      "delete_failed": "The draft polling station could not be deleted.",
+      "delete_only_draft": "Only DRAFT polling stations can be deleted.",
       "invalid_transition": "This station cannot change to that state.",
       "locked": "This station can no longer be changed.",
       "not_configured": "Stations are temporarily unavailable.",
       "not_found": "The station could not be found.",
+      "roster_required": "Add at least one roster member before opening a Restricted station.",
       "scheduled_start_invalid": "The scheduled start time is invalid.",
       "voting_duration_invalid": "The voting duration is invalid."
     },
@@ -562,7 +601,9 @@
       "wrong_mode": "This action is unavailable for this voting mode.",
       "invalid_selection": "The selected candidate is not valid.",
       "abstain_not_allowed": "Abstaining is not allowed for this vote.",
-      "capacity_reached": "The voting capacity has been reached."
+      "capacity_reached": "The voting capacity has been reached.",
+      "memberFlagged": "This voter has been flagged for the host.",
+      "not_approved": "This voter is not approved."
     }
   },
   "codeField": {

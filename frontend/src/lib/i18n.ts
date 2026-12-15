@@ -35,14 +35,20 @@ function interpolate(template: string, params: TranslationParams): string {
   );
 }
 
+function unknownErrorTranslation(): string {
+  const unknown = findValue("errors.unknown");
+  return typeof unknown === "string" ? unknown : "Unknown error.";
+}
+
 export function getT(): Translator {
   return (key, params = {}) => {
     const value = findValue(key);
     if (value === undefined) {
       if (process.env.NODE_ENV !== "production") {
         console.warn(`Missing translation: ${key}`);
+        return key;
       }
-      return key;
+      return unknownErrorTranslation();
     }
 
     if (typeof value === "string") return interpolate(value, params);
@@ -63,8 +69,9 @@ export function getT(): Translator {
     if (typeof template !== "string") {
       if (process.env.NODE_ENV !== "production") {
         console.warn(`Missing translation form: ${key}`);
+        return key;
       }
-      return key;
+      return unknownErrorTranslation();
     }
 
     return interpolate(template, params);

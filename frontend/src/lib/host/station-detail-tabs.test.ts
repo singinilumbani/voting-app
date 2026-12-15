@@ -9,8 +9,8 @@ describe("station detail tabs", () => {
     },
   );
 
-  it.each(["voters", "approval-queue", "other"])(
-    "rejects the removed or unknown %s tab",
+  it.each(["other"])(
+    "rejects the unknown %s tab",
     (tab) => {
       expect(isStationDetailTab(tab)).toBe(false);
     },

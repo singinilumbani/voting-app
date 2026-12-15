@@ -20,7 +20,7 @@ Removed endpoints:
 
 ## Renamed statuses
 
-Use `DRAFT`, `OPEN`, `CLOSED`, `ARCHIVED`, `CANCELLED`. Do not send or display `REG_OPEN`, `REG_CLOSED`, `VOTE_OPEN`, or `VOTE_CLOSED`.
+Use `DRAFT`, `OPEN`, `CLOSED`, `ARCHIVED`, `CANCELLED`. Do not send or display legacy registration/voting status values.
 
 Internal modes remain `CLOSED_VOTE` and `PUBLIC_POLL`. Display Restricted (Mode A) and Open (Mode B).
 

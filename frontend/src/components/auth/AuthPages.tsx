@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
 import { authApi } from "@/lib/api/auth";
+import { PASSWORD_POLICY } from "@/lib/shared";
 import { useT } from "@/lib/i18n";
 import {
   M3Button,
@@ -109,7 +110,10 @@ export function ResetPasswordPage({ token }: Readonly<{ token?: string }>) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    if (password.length < 12 || password.length > 256) {
+    if (
+      password.length < PASSWORD_POLICY.minimumLength ||
+      password.length > PASSWORD_POLICY.maximumLength
+    ) {
       setError("auth.validation.password");
       return;
     }
@@ -156,6 +160,8 @@ export function ResetPasswordPage({ token }: Readonly<{ token?: string }>) {
           value={password}
           onChange={(event) => setPassword(event.currentTarget.value)}
           required
+          maxLength={PASSWORD_POLICY.maximumLength}
+          helperText={t("auth.passwordRuleLength")}
           error={error ? t(error) : undefined}
         />
         <PasswordField
@@ -166,6 +172,7 @@ export function ResetPasswordPage({ token }: Readonly<{ token?: string }>) {
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.currentTarget.value)}
           required
+          maxLength={PASSWORD_POLICY.maximumLength}
           error={
             error === "auth.validation.passwordMismatch" ? t(error) : undefined
           }

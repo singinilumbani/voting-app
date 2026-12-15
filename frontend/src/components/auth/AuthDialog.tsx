@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { authApi } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
+import { PASSWORD_POLICY } from "@/lib/shared";
 import { sessionQueryKey } from "@/lib/session";
 import { useT } from "@/lib/i18n";
 import {
@@ -27,7 +28,10 @@ type AuthScreen = "signin" | "tier-choice" | "tier-notice" | "signup";
 type FormErrors = Readonly<Record<string, string>>;
 
 function isValidPassword(password: string): boolean {
-  return password.length >= 12 && password.length <= 256;
+  return (
+    password.length >= PASSWORD_POLICY.minimumLength &&
+    password.length <= PASSWORD_POLICY.maximumLength
+  );
 }
 
 function passwordScore(password: string): number {
@@ -40,7 +44,7 @@ function passwordScore(password: string): number {
   ].filter(Boolean).length;
   return Math.min(
     3,
-    (password.length >= 12 ? 1 : 0) +
+    (password.length >= PASSWORD_POLICY.minimumLength ? 1 : 0) +
       (classes >= 3 ? 1 : 0) +
       (password.length >= 16 && classes >= 3 ? 1 : 0),
   );
@@ -264,6 +268,7 @@ export function AuthDialog({
             showPasswordLabel={t("auth.showPassword")}
             hidePasswordLabel={t("auth.hidePassword")}
             required
+            maxLength={PASSWORD_POLICY.maximumLength}
             error={errors.password}
           />
           <Link href="/forgot-password" onClick={close}>
@@ -364,6 +369,7 @@ export function AuthDialog({
             value={password}
             onChange={(event) => setPassword(event.currentTarget.value)}
             required
+            maxLength={PASSWORD_POLICY.maximumLength}
             error={errors.password}
           />
           <div className="auth-password-meter">
@@ -393,6 +399,7 @@ export function AuthDialog({
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.currentTarget.value)}
             required
+            maxLength={PASSWORD_POLICY.maximumLength}
             error={errors.confirmPassword}
           />
           <div>

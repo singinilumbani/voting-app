@@ -68,7 +68,7 @@ beforeEach(() => {
     publicId: "dev/staging/host-1/draft-1/candidate-1",
     assetFolder: "voting-app/dev/staging/host-1/draft-1",
     uploadPreset: "candidate_photo_signed",
-    maxBytes: 2097152,
+    maxBytes: 1024,
   });
   vi.stubGlobal("XMLHttpRequest", MockXhr);
 });
@@ -98,6 +98,10 @@ describe("ImageUploader", () => {
       candidateUuid: "candidate-1",
       draftSessionId: "draft-1",
     });
+    expect(prepareSquareImage).toHaveBeenCalledWith(
+      expect.any(File),
+      1024,
+    );
   });
 
   it("shows an upload alert and retries after a Cloudinary failure", async () => {
@@ -141,6 +145,6 @@ describe("ImageUploader", () => {
     expect(alert).toHaveTextContent(
       "This image file is too large. Choose a smaller image and try again.",
     );
-    expect(stationsApi.signUpload).not.toHaveBeenCalled();
+    expect(stationsApi.signUpload).toHaveBeenCalled();
   });
 });

@@ -58,6 +58,8 @@ const sampleSnapshot: AnalyticsSnapshot = {
           isTie: false,
         },
       ],
+      abstainCount: 0,
+      abstainPercent: 0,
       abstentions: 0,
     },
   ],
@@ -135,6 +137,22 @@ describe("station analytics", () => {
     );
   });
 
+  it("renders the API abstain count and percentage in leaderboards", async () => {
+    renderAnalytics({
+      ...sampleSnapshot,
+      categories: [
+        {
+          ...sampleSnapshot.categories[0]!,
+          abstainCount: 7,
+          abstainPercent: 20,
+        },
+      ],
+    });
+
+    expect(await screen.findByText("Abstain")).toBeVisible();
+    expect(screen.getByText("20.0% (7 votes)")).toBeVisible();
+  });
+
   it("switches the countdown to closed when the window reaches zero", async () => {
     renderAnalytics({
       ...sampleSnapshot,
@@ -185,7 +203,7 @@ describe("station analytics", () => {
       }),
     );
     const drawer = await screen.findByRole("region", {
-      name: "Check-in activity",
+      name: "Station-wide check-in activity",
     });
 
     expect(await within(drawer).findByText("1 check-in shown")).toBeVisible();
@@ -308,5 +326,19 @@ describe("station analytics", () => {
       expect(exportCsv).toHaveBeenCalledWith("station-analytics"),
     );
     expect(createObjectURL).toHaveBeenCalledOnce();
+  });
+
+  it("offers CSV only in the analytics export menu", async () => {
+    renderAnalytics();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Export reports" }),
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Download CSV" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: /PDF/i }),
+    ).not.toBeInTheDocument();
   });
 });

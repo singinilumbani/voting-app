@@ -11,11 +11,11 @@ This is a verification-only plan. It proposes frontend work and does not change 
 - Authority: [v4-delta.md](./v4-delta.md)
 - Reference specification: [Project_Specification__Malawian_Digital_Vote_Hosting___Analytics_Platform.md](./Project_Specification__Malawian_Digital_Vote_Hosting___Analytics_Platform.md) (the owner file named `owner-spec-v4.md` was not present)
 - V3 specification: [project-specification.md](../project-specification.md)
-- API reference present in this workspace: [api.md](../reference/api.md)
+- API reference present in this workspace: [api.md](../api-reference.md)
 - V3 screens: [screens.md](../screens.md)
 - Ambiguity register: [Frontend_ambiguities.md](../Frontend_ambiguities.md)
 - Frontend code: `src/app/`, `src/components/`, `src/lib/`, `src/mocks/`, `src/locales/en.json`, `e2e/`, and `package.json`
-- Missing requested input: `docs/api-reference.md` does not exist; `docs/Frontend_ambiguities.md` and `docs/reference/api.md` document this ambiguity. `docs/spec-sync/owner-spec-v4.md` was also absent.
+- Canonical API reference: `docs/api-reference.md`; `docs/reference/api.md` was retired and removed. `docs/spec-sync/owner-spec-v4.md` was also absent.
 
 ## Concrete plan by delta
 
@@ -42,10 +42,10 @@ This is a verification-only plan. It proposes frontend work and does not change 
 - **API client:** `stationsApi` response handling; launch/start-voting/cancel functions in [stations.ts](../../src/lib/api/stations.ts).
 - **Zod schemas:** `stationSchema.status` should become an enum or normalized enum: `DRAFT`, `OPEN`, `CLOSED`, `ARCHIVED`, `CANCELLED` (plus compatibility parsing only if needed during migration).
 - **Translation keys:** Rename station status keys and phase copy under `status.station`, `station.detail.phase*`, `voter.states` and dashboard/detail.
-- **Mocks:** [handlers.ts](../../src/mocks/handlers.ts): replace mock statuses and lifecycle transitions. Remove mock `REG_OPEN`, `REG_CLOSED`, `VOTE_OPEN`, `VOTE_CLOSED` behavior.
+- **Mocks:** [handlers.ts](../../src/mocks/handlers.ts): replace mock statuses and lifecycle transitions. Remove legacy registration/voting status behavior.
 - **Tests:** Update status matrices in wizard, dashboard, detail, analytics, public voting and route-smoke tests.
 - **Docs:** screens and implementation notes describing registration lifecycle.
-- **Delete:** `REG_OPEN`, `REG_CLOSED`, `VOTE_OPEN`, `VOTE_CLOSED`, `SCHEDULED` as public status logic (scheduled may remain an API scheduling flag but not a status).
+- **Delete:** legacy registration/voting status values and `SCHEDULED` as public status logic (scheduled may remain an API scheduling flag but not a status).
 - **Add:** canonical `DRAFT` → `OPEN` → `CLOSED`; terminal `ARCHIVED`/`CANCELLED`; scheduled opens remain `DRAFT` until scheduler.
 - **Risk:** High: status branches are spread across host and public flows.
 - **Backend dependency:** Backend migration and all status response/mock transitions must match before frontend live validation.
@@ -195,11 +195,11 @@ This is a verification-only plan. It proposes frontend work and does not change 
 - **Routes/screens:** `/host/billing`, `/host/profile`, payment gate dialogs.
 - **Components:** `BillingPage`, `PaymentGateDialog`, plan/payment copy components.
 - **Hooks/API/Zod:** No integration now; only rename copy and provider references; retain deferred state.
-- **Translation keys:** Replace PayChangu user-facing names with OneKhusa only where v4 wording applies; leave integration disabled.
+- **Translation keys:** Use OneKhusa wording only where v4 wording applies; leave integration disabled.
 - **Mocks:** No successful integration mock; keep beta-disabled or deferred state.
 - **Tests:** Assertions only, no checkout.
 - **Docs:** Replace current payment names in UI-facing docs; mark OneKhusa unverified.
-- **Delete:** No UI payment flow can be enabled; remove/avoid concrete PayChangu claims.
+- **Delete:** No UI payment flow can be enabled; remove/avoid concrete OneKhusa claims.
 - **Add:** OneKhusa wording only, no integration.
 - **Risk:** Low frontend copy, high claim risk.
 - **Backend dependency:** Separate integration pack required; no code in this sync.
@@ -376,11 +376,11 @@ The current mock file is concentrated in [handlers.ts](../../src/mocks/handlers.
 
 - Status and mode logic: [StationDetail.tsx](../../src/components/host/StationDetail.tsx):77-83, 148-155, 192-192, 250-257, 1094-1140; [StationDashboard.tsx](../../src/components/host/StationDashboard.tsx):37-41, 114-147; [voter-entry.ts](../../src/lib/voter/voter-entry.ts):11-18.
 - Wizard: [StationWizard.tsx](../../src/components/host/StationWizard.tsx):650-713, 840-880, 921-923, 1153-1265.
-- Roster/approval: [ApprovalQueue.tsx](../../src/components/host/ApprovalQueue.tsx):75-88, 134-185, 560; [voters.ts](../../src/lib/api/voters.ts):1-115.
-- Phone utilities: [use-phone-list.ts](../../src/lib/host/use-phone-list.ts):1-11; [phone-normalizer.ts](../../src/lib/shared/phone-normalizer.ts):1-104.
-- Registration/status/token routes: [register/page.tsx](../../src/app/s/[publicId]/register/page.tsx):21-30; [status/page.tsx](../../src/app/s/[publicId]/status/page.tsx); [TokenDisplay.tsx](../../src/components/voter/TokenDisplay.tsx):43-56.
+- Roster/approval: `ApprovalQueue.tsx` and `voters.ts` (removed by the v4 sync).
+- Phone utilities: `use-phone-list.ts` and `phone-normalizer.ts` (removed by the v4 sync).
+- Registration/status/token routes: `register/page.tsx`, `status/page.tsx`, and `TokenDisplay.tsx` (removed by the v4 sync).
 - Voter entry: [voting.ts](../../src/lib/api/voting.ts):20-82; [vote/page.tsx](../../src/app/s/[publicId]/vote/page.tsx):86-147.
-- Mobile/fingerprint: [MobileOnlyGate.tsx](../../src/components/voter/MobileOnlyGate.tsx):14-30; [layout.tsx](../../src/app/s/[publicId]/layout.tsx):16-42; [use-fingerprint.ts](../../src/lib/voter/use-fingerprint.ts):7-31.
+- Mobile/fingerprint: `MobileOnlyGate.tsx` (removed by the v4 sync); [layout.tsx](../../src/app/s/[publicId]/layout.tsx):16-42; [use-fingerprint.ts](../../src/lib/voter/use-fingerprint.ts):7-31.
 - Cloudinary: [ImageUploader.tsx](../../src/components/host/ImageUploader.tsx):12-123; [cloudinary-image.ts](../../src/lib/cloudinary-image.ts):1-15.
 - Analytics: [StationAnalytics.tsx](../../src/components/host/StationAnalytics.tsx):124-176, 461-486; [analytics.ts](../../src/lib/api/analytics.ts):1-31.
 - Schemas: [schemas.ts](../../src/lib/api/schemas.ts):46-52, 79-118, 140-178; [stations.ts](../../src/lib/api/stations.ts):20-50, 155-212.
@@ -419,7 +419,7 @@ The current mock file is concentrated in [handlers.ts](../../src/mocks/handlers.
 ## What I must do manually
 
 1. Create/copy `docs/spec-sync/owner-spec-v4.md` into this frontend workspace if the reference is required.
-2. Decide whether `docs/reference/api.md` or a new `docs/api-reference.md` is canonical; do not duplicate contracts.
+2. Keep `docs/api-reference.md` canonical; do not duplicate contracts.
 3. Approve `exceljs` before a dependency change; run `pnpm add exceljs` only afterward.
 4. Confirm backend endpoints and schemas for roster, dispatch, sign-in, lockout and invitation analytics.
 5. Supply/provision Cloudinary: Dynamic Folder Mode, presets, named transformations, Strict Transformations, backup setting and secrets.

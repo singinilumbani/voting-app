@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StationDto } from "@/lib/api/schemas";
+import { ApiError } from "@/lib/api/client";
 import { stationsApi } from "@/lib/api/stations";
 import {
   readStationDraft,
@@ -48,6 +49,7 @@ const savedDraft: StationWizardDraft = {
 };
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://localhost:3000");
   window.localStorage.clear();
   vi.spyOn(stationsApi, "create").mockResolvedValue({ station: emptyStation });
   vi.spyOn(stationsApi, "update").mockResolvedValue({ station: emptyStation });
@@ -76,6 +78,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   window.localStorage.clear();
 });
 
@@ -168,7 +171,10 @@ describe("polling station wizard", () => {
     await waitFor(() => expect(readStationDraft()?.step).toBe(1));
   });
 
-  it("discards local progress without deleting the server station", async () => {
+  it("deletes a server DRAFT station and clears local progress", async () => {
+    const deleteStation = vi
+      .spyOn(stationsApi, "deleteStation")
+      .mockResolvedValue(undefined);
     saveStationDraft(savedDraft);
     render(<StationWizard />);
     const prompt = await screen.findByRole("dialog", {
@@ -181,6 +187,28 @@ describe("polling station wizard", () => {
     expect(
       await screen.findByRole("textbox", { name: "Group name" }),
     ).toHaveValue("");
+    expect(deleteStation).toHaveBeenCalledWith("station-1");
     expect(readStationDraft()).toBeNull();
+  });
+
+  it("shows a translated server error when discarding the server draft fails", async () => {
+    vi.spyOn(stationsApi, "deleteStation").mockRejectedValue(
+      new ApiError({
+        key: "errors.station.delete_failed",
+        status: 500,
+      }),
+    );
+    saveStationDraft(savedDraft);
+    render(<StationWizard />);
+    const prompt = await screen.findByRole("dialog", {
+      name: "Resume or discard draft",
+    });
+    fireEvent.click(
+      within(prompt).getByRole("button", { name: "Discard draft" }),
+    );
+
+    expect(
+      await screen.findByText("The draft polling station could not be deleted."),
+    ).toBeVisible();
   });
 });

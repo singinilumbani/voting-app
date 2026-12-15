@@ -13,17 +13,32 @@ Date: 2026-12-12
 
 ## First-load JavaScript
 
-The current build reports these first-load sizes from the route chunk manifest:
+| Route | Gzipped JS | Budget | Status |
+| --- | ---: | ---: | --- |
+| `/s/[publicId]/ballot` | 201.2 KB | 130 KB | Exceeds |
+| `/s/[publicId]/vote` | 202.7 KB | 130 KB | Exceeds |
+| `/host` | 211.0 KB | 220 KB | Pass |
+| `/host/stations/new` | 227.3 KB | 220 KB | Exceeds |
+| `/host/stations/[id]/edit` | 227.3 KB | 220 KB | Exceeds |
+| `/host/stations/[id]/[tab]` | 227.4 KB | 220 KB | Exceeds |
 
-| Route                                      |         Uncompressed JS |    Gzipped JS |
-| ------------------------------------------ | ----------------------: | ------------: |
-| `/host/stations/new` (roster wizard)       | 771,804 bytes (754 KiB) | 231,328 bytes |
-| `/host/stations/[id]/edit` (roster wizard) | 771,804 bytes (754 KiB) | 231,328 bytes |
+Measurement is taken from `.next/diagnostics/route-bundle-stats.json`, which
+Next.js 16 writes during `pnpm build`. `pnpm check:budgets` resolves each
+route's `firstLoadChunkPaths`, gzip-compresses the chunk files, and records one
+first-load JavaScript total per route. This is a blocking check when the build
+diagnostic and every route chunk are present. Missing diagnostics are skipped
+with an explicit message rather than guessed.
 
-These totals sum each route's first-load chunk files, including shared runtime
-chunks. The separate `pnpm check:budgets` build-manifest estimate reports
-168 KB gzipped for the ballot, host dashboard, and wizard routes; it is not
-equivalent to route-level transfer size and is not a blocking budget assertion.
+## Lighthouse
+
+Run `pnpm lighthouse:local`. The command starts a local server with
+`MOCK_PUBLIC_CONFIG=1`, refuses production mode, and runs mobile Lighthouse
+for `/`, `/s/lighthouse/vote`, and `/s/lighthouse/ballot`.
+
+Targets:
+
+- Voter routes: about 130 KB gzipped.
+- Host routes: about 220 KB gzipped.
 
 ExcelJS is emitted in a lazy chunk and is absent from first-load JavaScript on
 all 28 built routes. The parser is dynamically imported only when a Restricted

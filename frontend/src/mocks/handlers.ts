@@ -1,9 +1,10 @@
 import type { RequestHandler } from "msw";
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
-import type { HostDto, StationDto } from "@/lib/api/schemas";
+import type { ActivityLog, HostDto, StationDto } from "@/lib/api/schemas";
 import messages from "@/locales/en.json";
 import { validateRosterRow } from "@/lib/shared/roster";
+import { PASSWORD_POLICY } from "@/lib/shared";
 
 let host: HostDto = {
   id: messages.mocks.hostId,
@@ -20,7 +21,7 @@ let mockSessionActive = true;
 let mockStations: StationDto[] = [];
 const mockStationActivity = new Map<
   string,
-  { eventType: string; createdAt: string }[]
+  ActivityLog["activity"]
 >();
 const mockRoster = new Map<
   string,
@@ -46,25 +47,34 @@ function replaceMockStation(updated: StationDto): void {
   );
 }
 
-function addMockStationActivity(stationId: string, eventType: string): void {
+function addMockStationActivity(
+  stationId: string,
+  eventType: ActivityLog["activity"][number]["eventType"],
+): void {
   const entries = mockStationActivity.get(stationId) ?? [];
   mockStationActivity.set(stationId, [
-    { eventType, createdAt: new Date().toISOString() },
+    {
+      id: crypto.randomUUID(),
+      pollingStationId: stationId,
+      actorUserId: host.id,
+      eventType,
+      createdAt: new Date().toISOString(),
+    },
     ...entries,
   ]);
 }
 
 export const handlers: RequestHandler[] = [
-  http.get("/api/v1/host/billing/status", () =>
-    HttpResponse.json({ status: "PENDING" }),
-  ),
   http.post("/api/v1/host/auth/signup", async ({ request }) => {
     const body = z
       .object({
         username: z.string().min(3).max(80),
         email: z.string().email(),
         accountType: z.enum(["TEMPORARY", "LONG_TERM"]),
-        password: z.string().min(12).max(256),
+        password: z
+          .string()
+          .min(PASSWORD_POLICY.minimumLength)
+          .max(PASSWORD_POLICY.maximumLength),
         termsAccepted: z.literal(true),
       })
       .safeParse(await request.json());
@@ -85,6 +95,28 @@ export const handlers: RequestHandler[] = [
       { accountType: body.data.accountType },
       { status: 201 },
     );
+  }),
+  http.delete("/api/v1/host/stations/:stationId", ({ params }) => {
+    const stationId = String(params.stationId);
+    const station = findMockStation(stationId);
+    if (!station) {
+      return HttpResponse.json(
+        { error: { key: "errors.station.not_found" } },
+        { status: 404 },
+      );
+    }
+    if (station.status.toUpperCase() !== "DRAFT") {
+      return HttpResponse.json(
+        { error: { key: "errors.station.delete_only_draft" } },
+        { status: 409 },
+      );
+    }
+    mockStations = mockStations.filter(
+      (item) => item.id !== stationId && item.stationId !== stationId,
+    );
+    mockStationActivity.delete(stationId);
+    mockRoster.delete(stationId);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.post("/api/v1/host/auth/login", () => {
     mockSessionActive = true;
@@ -690,17 +722,16 @@ export const handlers: RequestHandler[] = [
       if (!body.data.confirm) {
         return HttpResponse.json({
           requiresConfirmation: true,
-          warningKey: "warnings.station.pending_voters",
+          warningKey: "warnings.station.pending_invitations",
           pendingCount,
+          unsentCount: pendingCount,
         });
       }
       const updated = { ...station, status: "OPEN" };
       replaceMockStation(updated);
-      addMockStationActivity(String(params.stationId), "VOTING_STARTED");
       return HttpResponse.json({
         requiresConfirmation: false,
         station: updated,
-        pendingCount,
       });
     },
   ),
@@ -725,7 +756,6 @@ export const handlers: RequestHandler[] = [
       }
       const updated = { ...station, status: "CANCELLED" };
       replaceMockStation(updated);
-      addMockStationActivity(String(params.stationId), "STATION_CANCELLED");
       return HttpResponse.json({ station: updated });
     },
   ),

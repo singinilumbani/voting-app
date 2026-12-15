@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { getServerEnv } from "./src/lib/env";
+import { getServerEnv } from "./src/lib/server-env";
 import bundleAnalyzer from "@next/bundle-analyzer";
 
 const withBundleAnalyzer = bundleAnalyzer({

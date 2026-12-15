@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getT, useT } from "./i18n";
 
 describe("translation helpers", () => {
@@ -25,6 +25,11 @@ describe("translation helpers", () => {
     );
   });
 
+  it("shows the unknown-error translation in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(getT()("errors.missing.example")).toBe("An unknown error occurred.");
+  });
+
   it("exposes a hook helper for client components", () => {
     function Greeting() {
       const t = useT();
@@ -34,4 +39,7 @@ describe("translation helpers", () => {
     render(<Greeting />);
     expect(screen.getByText("Hello, Ada.")).toBeInTheDocument();
   });
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
 });

@@ -120,7 +120,27 @@ export function ImageUploader({
     ? cloudinaryImageUrl(publicId, "ballot_card_thumb")
     : null;
 
-  async function upload(blob: Blob) {
+  async function uploadPrepared(
+    blob: Blob,
+    signature: CloudinarySignature,
+  ): Promise<void> {
+    const maxBytes = signature.maxBytes ?? 2 * 1024 * 1024;
+    const resized = blob.size > maxBytes
+      ? await prepareSquareImage(
+          new File([blob], "candidate.jpg", { type: blob.type }),
+          maxBytes,
+        )
+      : blob;
+    const stagingPublicId = await uploadToCloudinary(
+      signature,
+      resized,
+      setProgress,
+    );
+    onStagingPublicIdChange(stagingPublicId);
+    setPreparedBlob(null);
+  }
+
+  async function uploadBlob(blob: Blob) {
     setBusy(true);
     onUploadStateChange(true);
     setFailure(null);
@@ -132,19 +152,14 @@ export function ImageUploader({
         draftSessionId,
       });
       const maxBytes = signature.maxBytes ?? 2 * 1024 * 1024;
-      const resized = blob.size > maxBytes
-        ? await prepareSquareImage(
-            new File([blob], "candidate.jpg", { type: blob.type }),
-            maxBytes,
-          )
-        : blob;
-      const stagingPublicId = await uploadToCloudinary(
-        signature,
-        resized,
-        setProgress,
-      );
-      onStagingPublicIdChange(stagingPublicId);
-      setPreparedBlob(null);
+      const resized =
+        blob.size > maxBytes
+          ? await prepareSquareImage(
+              new File([blob], "candidate.jpg", { type: blob.type }),
+              maxBytes,
+            )
+          : blob;
+      await uploadPrepared(resized, signature);
     } catch (error) {
       setFailure(
         error instanceof ApiError
@@ -167,23 +182,35 @@ export function ImageUploader({
     setPreparedBlob(null);
     onUploadStateChange(true);
     try {
-      const blob = await prepareSquareImage(file, 2 * 1024 * 1024);
+      const signature = await stationsApi.signUpload(stationId, {
+        kind,
+        ...(candidateUuid ? { candidateUuid } : {}),
+        draftSessionId,
+      });
+      const maxBytes = signature.maxBytes ?? 2 * 1024 * 1024;
+      const blob = await prepareSquareImage(file, maxBytes);
       setPreparedBlob(blob);
-      await upload(blob);
+      setBusy(true);
+      setProgress(0);
+      await uploadPrepared(blob, signature);
     } catch (error) {
       setFailure(
-        error instanceof Error && error.message === "station.image.tooLarge"
-          ? "station.image.too_large"
-          : "station.image.processing_failed",
+        error instanceof ApiError
+          ? error.key
+          : error instanceof Error &&
+              error.message === "station.image.tooLarge"
+            ? "station.image.too_large"
+            : "station.image.processing_failed",
       );
     } finally {
+      setBusy(false);
       onUploadStateChange(false);
     }
   }
 
   async function retryUpload() {
     if (preparedBlob) {
-      await upload(preparedBlob);
+      await uploadBlob(preparedBlob);
       return;
     }
     fileInput.current?.click();
