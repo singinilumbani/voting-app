@@ -1051,10 +1051,13 @@ export const handlers: RequestHandler[] = [
       const members = mockRoster.get(stationId) ?? [];
       const queued = members.filter((member) => member.dispatchStatus === "QUEUED").length;
       const status = {
-        notSent: members.filter((member) => member.dispatchStatus === "NOT_SENT").length,
-        queued,
-        sent: members.filter((member) => member.dispatchStatus === "SENT").length,
-        failed: members.filter((member) => member.dispatchStatus === "FAILED").length,
+        counts: {
+          total: members.length,
+          notSent: members.filter((member) => member.dispatchStatus === "NOT_SENT").length,
+          queued,
+          sent: members.filter((member) => member.dispatchStatus === "SENT").length,
+          failed: members.filter((member) => member.dispatchStatus === "FAILED").length,
+        },
         queuePending: queued > 0,
         estimatedDailyCapacity: 600,
       };

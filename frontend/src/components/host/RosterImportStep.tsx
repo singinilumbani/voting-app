@@ -51,19 +51,19 @@ function rowErrors(
   ];
 }
 
+const validationMessageKeys: Readonly<Record<string, string>> = {
+  INVALID_EMAIL: "roster.reason.invalid_email",
+  MISSING_FIRST_NAME: "roster.reason.missing_first_name",
+  MISSING_LAST_NAME: "roster.reason.missing_last_name",
+  MISSING_EMAIL: "roster.reason.missing_email",
+  TOO_LONG: "roster.reason.too_long",
+  DUPLICATE_EMAIL: "roster.reason.duplicate_in_batch",
+  DUPLICATE_IN_BATCH: "roster.reason.duplicate_in_batch",
+  DUPLICATE_EXISTING: "roster.reason.duplicate_existing",
+};
+
 function validationMessageKey(reason: string): string {
-  if (reason === "DUPLICATE_EMAIL") return "roster.reasonDuplicate";
-  if (reason === "DUPLICATE_EXISTING") return "roster.reasonDuplicateExisting";
-  if (
-    reason === "MISSING_FIRST_NAME" ||
-    reason === "MISSING_LAST_NAME" ||
-    reason === "MISSING_EMAIL" ||
-    reason === "INVALID_EMAIL" ||
-    reason === "TOO_LONG"
-  ) {
-    return `roster.reason.${reason.toLowerCase()}`;
-  }
-  return "roster.reasonServerRejected";
+  return validationMessageKeys[reason] ?? "roster.reason.server_rejected";
 }
 
 export function RosterImportStep({
@@ -228,7 +228,7 @@ export function RosterImportStep({
                 <th scope="col">{t("roster.firstName")}</th>
                 <th scope="col">{t("roster.lastName")}</th>
                 <th scope="col">{t("roster.email")}</th>
-                <th scope="col">{t("roster.reason")}</th>
+                <th scope="col">{t("roster.reasonHeader")}</th>
                 <th scope="col">{t("roster.exclude")}</th>
               </tr>
             </thead>

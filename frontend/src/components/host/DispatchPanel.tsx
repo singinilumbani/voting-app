@@ -9,10 +9,13 @@ import { ApiError } from "@/lib/api/client";
 import { usePollingInterval } from "@/lib/polling";
 
 type DispatchStatus = Readonly<{
-  notSent: number;
-  queued: number;
-  sent: number;
-  failed: number;
+  counts: Readonly<{
+    total: number;
+    notSent: number;
+    queued: number;
+    sent: number;
+    failed: number;
+  }>;
   queuePending: boolean;
   estimatedDailyCapacity: number;
 }>;
@@ -38,7 +41,7 @@ export function DispatchPanel({
     try {
       const response = await stationsApi.invitationStatus(stationId);
       setStatus(response);
-      if (response.failed > 0) {
+      if (response.counts.failed > 0) {
         const roster = await stationsApi.roster(stationId, {
           dispatchStatus: "FAILED",
           page: 1,
@@ -64,12 +67,16 @@ export function DispatchPanel({
       } else {
         setFailedMembers([]);
       }
-      setError(null);
+      setError(
+        response.estimatedDailyCapacity === 0
+          ? "errors.dispatch.notConfigured"
+          : null,
+      );
     } catch (failure) {
       setError(
         failure instanceof ApiError
           ? failure.key
-          : "errors.dispatch.notConfigured",
+          : "errors.internal",
       );
     }
   }, [stationId]);
@@ -96,7 +103,7 @@ export function DispatchPanel({
       setError(
         failure instanceof ApiError
           ? failure.key
-          : "errors.dispatch.notConfigured",
+          : "errors.internal",
       );
     } finally {
       setBusy(false);
@@ -123,11 +130,9 @@ export function DispatchPanel({
     }
   }
 
-  const total =
-    status
-      ? status.notSent + status.queued + status.sent + status.failed
-      : 0;
-  const sentPercent = total > 0 ? Math.round((status!.sent / total) * 100) : 0;
+  const total = status?.counts.total ?? 0;
+  const sentPercent =
+    total > 0 ? Math.round(((status?.counts.sent ?? 0) / total) * 100) : 0;
 
   return (
     <M3Card className="dispatch-panel">
@@ -142,23 +147,25 @@ export function DispatchPanel({
         <>
           <div className="dispatch-progress">
             <progress
-              value={status.sent}
+              value={status.counts.sent}
               max={Math.max(1, total)}
               aria-label={t("dispatch.progress")}
             />
             <span>{sentPercent}%</span>
           </div>
           <div className="dispatch-counts" aria-live="polite">
-            <span>{t("dispatch.notSent", { count: status.notSent })}</span>
-            <span>{t("dispatch.queued", { count: status.queued })}</span>
-            <span>{t("dispatch.sent", { count: status.sent })}</span>
-            <span>{t("dispatch.failed", { count: status.failed })}</span>
+            <span>{t("dispatch.notSent", { count: status.counts.notSent })}</span>
+            <span>{t("dispatch.queued", { count: status.counts.queued })}</span>
+            <span>{t("dispatch.sent", { count: status.counts.sent })}</span>
+            <span>{t("dispatch.failed", { count: status.counts.failed })}</span>
           </div>
-          <M3Banner variant="info">
-            {t("dispatch.capacity", {
-              count: status.estimatedDailyCapacity,
-            })}
-          </M3Banner>
+          {status.estimatedDailyCapacity > 0 && (
+            <M3Banner variant="info">
+              {t("dispatch.capacity", {
+                count: status.estimatedDailyCapacity,
+              })}
+            </M3Banner>
+          )}
         </>
       )}
       <M3Button

@@ -225,11 +225,17 @@ export const rosterMemberResponseSchema = z.object({
   member: rosterMemberSchema,
 });
 export const invitationStatusSchema = z.object({
-  notSent: z.number().int().nonnegative(),
-  queued: z.number().int().nonnegative(),
-  sent: z.number().int().nonnegative(),
-  failed: z.number().int().nonnegative(),
-  queuePending: z.boolean(),
+  counts: z.object({
+    total: z.number().int().nonnegative(),
+    notSent: z.number().int().nonnegative(),
+    queued: z.number().int().nonnegative(),
+    sent: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+  }),
+  queuePending: z.union([
+    z.boolean(),
+    z.number().transform((count) => count > 0),
+  ]),
   estimatedDailyCapacity: z.number().int().nonnegative(),
 });
 export const dispatchResponseSchema = z.object({

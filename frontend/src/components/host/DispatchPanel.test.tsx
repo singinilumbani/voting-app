@@ -18,19 +18,13 @@ describe("DispatchPanel", () => {
     const status = vi
       .spyOn(stationsApi, "invitationStatus")
       .mockResolvedValueOnce({
-        notSent: 2,
-        queued: 0,
-        sent: 0,
-        failed: 0,
+        counts: { total: 2, notSent: 2, queued: 0, sent: 0, failed: 0 },
         queuePending: false,
         estimatedDailyCapacity: 600,
       })
       .mockResolvedValue({
-        notSent: 0,
-        queued: 2,
-        sent: 0,
-        failed: 0,
-        queuePending: false,
+        counts: { total: 2, notSent: 0, queued: 2, sent: 0, failed: 0 },
+        queuePending: true,
         estimatedDailyCapacity: 600,
       });
     const dispatch = vi.spyOn(stationsApi, "dispatchInvitations").mockResolvedValue({
@@ -57,5 +51,43 @@ describe("DispatchPanel", () => {
     await waitFor(() => expect(dispatch).toHaveBeenCalledWith("station-1"));
     expect(await screen.findByText("2 queued")).toBeInTheDocument();
     expect(status).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows capacity and real invitation counts for a configured key pool", async () => {
+    vi.spyOn(stationsApi, "invitationStatus").mockResolvedValue({
+      counts: { total: 10, notSent: 2, queued: 3, sent: 5, failed: 0 },
+      queuePending: true,
+      estimatedDailyCapacity: 300,
+    });
+
+    render(<DispatchPanel stationId="station-1" stationStatus="DRAFT" />);
+
+    expect(
+      await screen.findByText("About 300 emails per day available"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 not sent")).toBeInTheDocument();
+    expect(screen.getByText("3 queued")).toBeInTheDocument();
+    expect(screen.getByText("5 sent")).toBeInTheDocument();
+    expect(screen.getByText("0 failed")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Invitation dispatch is temporarily unavailable."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the unconfigured notice when daily capacity is zero", async () => {
+    vi.spyOn(stationsApi, "invitationStatus").mockResolvedValue({
+      counts: { total: 0, notSent: 0, queued: 0, sent: 0, failed: 0 },
+      queuePending: false,
+      estimatedDailyCapacity: 0,
+    });
+
+    render(<DispatchPanel stationId="station-1" stationStatus="DRAFT" />);
+
+    expect(
+      await screen.findByText("Invitation dispatch is temporarily unavailable."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("About 0 emails per day available"),
+    ).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,24 @@
+# FIX-UI-F1 — Dispatch status and roster validation translations
+
+- Date: 2026-12-16
+- Goal: Align invitation status handling with the documented response shape and prevent roster validation reason codes from leaking untranslated keys.
+- Files changed:
+  - `src/lib/api/schemas.ts`
+  - `src/lib/api/schemas.test.ts`
+  - `src/components/host/DispatchPanel.tsx`
+  - `src/components/host/DispatchPanel.test.tsx`
+  - `src/components/host/RosterImportStep.tsx`
+  - `src/components/host/RosterImportStep.test.tsx`
+  - `src/locales/en.json`
+  - `src/mocks/handlers.ts`
+  - `docs/implementation-log/FIX-UI-F1-dispatch-and-roster-i18n.md`
+- Translation keys added under `roster.reason`: `invalid_email`, `missing_first_name`, `missing_last_name`, `missing_email`, `too_long`, `duplicate_in_batch`, `duplicate_existing`, and `server_rejected`. The table heading now uses `roster.reasonHeader`.
+- Commands run:
+  - `pnpm exec vitest run src/components/host/DispatchPanel.test.tsx src/components/host/RosterImportStep.test.tsx src/lib/api/schemas.test.ts`
+  - `pnpm typecheck`
+  - `pnpm lint`
+  - `pnpm test`
+  - `pnpm check:tokens`
+  - `pnpm check:i18n`
+  - `pnpm build`
+- Test results: Focused tests passed (3 files, 10 tests); full suite passed (48 files, 196 tests); typecheck, lint, token check, i18n check, and production build all passed. Vitest emitted non-failing jsdom canvas and environment performance notices.

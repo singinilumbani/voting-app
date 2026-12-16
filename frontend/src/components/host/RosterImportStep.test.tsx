@@ -108,4 +108,61 @@ describe("RosterImportStep", () => {
       }),
     );
   });
+
+  it("translates every roster validation reason and safely falls back for unknown server codes", async () => {
+    vi.spyOn(stationsApi, "importRoster").mockResolvedValue({
+      stored: 0,
+      invalid: [
+        {
+          index: 0,
+          errors: [
+            "DUPLICATE_EXISTING",
+            "DUPLICATE_IN_BATCH",
+            "UNRECOGNIZED_IMPORT_CODE",
+          ],
+        },
+      ],
+    });
+    const longName = "A".repeat(101);
+    const csv = [
+      "First Name,Last Name,Email Address",
+      ",Missing email,",
+      "Missing last,,missinglast@example.com",
+      "Invalid,Email,not-an-email",
+      `${longName},Long,long@example.com`,
+      "Duplicate,One,duplicate@example.com",
+      "Duplicate,Two,duplicate@example.com",
+      "Server,Only,server@example.com",
+    ].join("\n");
+    render(<RosterImportStep stationId="station-1" />);
+    fireEvent.change(screen.getByLabelText("Upload roster CSV or XLSX"), {
+      target: {
+        files: [new File([csv], "validation.csv", { type: "text/csv" })],
+      },
+    });
+
+    expect(await screen.findByText(/First name is required\./)).toBeInTheDocument();
+    expect(screen.getByText("Last name is required.")).toBeInTheDocument();
+    expect(screen.getByText(/Email address is required\./)).toBeInTheDocument();
+    expect(screen.getByText("Invalid email address format")).toBeInTheDocument();
+    expect(screen.getByText("Names must be 100 characters or fewer.")).toBeInTheDocument();
+    expect(
+      screen.getAllByText(
+        "This email appears more than once in the uploaded file.",
+      ),
+    ).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Import valid rows" }));
+
+    expect(
+      await screen.findByText(/This email is already in the roster/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/This email appears more than once in the uploaded file\./),
+    ).toHaveLength(3);
+    expect(
+      screen.getByText(/The server could not accept this row\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/roster\.reason(?:\.|\b)/)).not.toBeInTheDocument();
+  });
 });
