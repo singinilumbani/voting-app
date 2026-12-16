@@ -5,10 +5,13 @@ TRUSTED_PROXY=cloudflare
 PROXY_SHARED_SECRET=
 TOKEN_HMAC_SECRET=replace-with-a-random-secret-at-least-32-characters-long
 SESSION_SECRET=replace-with-a-different-random-secret-at-least-32-characters-long
+ENABLE_EMAIL_VERIFICATION=false
+EMAIL_PAYLOAD_SECRET=
+# Email provider selection and sender details come from EMAIL_PROVIDER_KEYS.
+# Legacy EMAIL_PROVIDER, BREVO_API_KEY, and EMAIL_FROM settings are ignored.
+EMAIL_PROVIDER_KEYS=[]
 PUBLIC_POLL_BALLOT_CEILING=2500
 ROSTER_MAX_MEMBERS=2500
-EMAIL_PAYLOAD_SECRET=
-EMAIL_PROVIDER_KEYS=[]
 RETENTION_DAYS=4
 DB_STATEMENT_TIMEOUT_MS=8000
 RATE_LIMIT_IP_MULTIPLIER=1

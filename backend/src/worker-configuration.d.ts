@@ -13,6 +13,8 @@ interface __BaseEnv_Env {
 	TOKEN_HMAC_SECRET: string;
 	SESSION_SECRET: string;
 	ENABLE_EMAIL_VERIFICATION: string;
+	EMAIL_PAYLOAD_SECRET: string;
+	EMAIL_PROVIDER_KEYS: string;
 	FRONTEND_URL: string;
 	CORS_ORIGINS: string;
 	COOKIE_DOMAIN: string;
@@ -20,9 +22,6 @@ interface __BaseEnv_Env {
 	CLOUDINARY_CLOUD_NAME: string;
 	CLOUDINARY_API_KEY: string;
 	CLOUDINARY_API_SECRET: string;
-	EMAIL_PROVIDER: string;
-	EMAIL_FROM: string;
-	BREVO_API_KEY: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -35,7 +34,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "PUBLIC_POLL_BALLOT_CEILING" | "RETENTION_DAYS" | "APP_ENV" | "DB_DRIVER" | "DATABASE_URL" | "TEST_DATABASE_URL" | "TOKEN_HMAC_SECRET" | "SESSION_SECRET" | "ENABLE_EMAIL_VERIFICATION" | "FRONTEND_URL" | "CORS_ORIGINS" | "COOKIE_DOMAIN" | "PASSWORD_HASH_ITERATIONS" | "CLOUDINARY_CLOUD_NAME" | "CLOUDINARY_API_KEY" | "CLOUDINARY_API_SECRET" | "EMAIL_PROVIDER" | "EMAIL_FROM" | "BREVO_API_KEY">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "PUBLIC_POLL_BALLOT_CEILING" | "RETENTION_DAYS" | "APP_ENV" | "DB_DRIVER" | "DATABASE_URL" | "TEST_DATABASE_URL" | "TOKEN_HMAC_SECRET" | "SESSION_SECRET" | "ENABLE_EMAIL_VERIFICATION" | "EMAIL_PAYLOAD_SECRET" | "EMAIL_PROVIDER_KEYS" | "FRONTEND_URL" | "CORS_ORIGINS" | "COOKIE_DOMAIN" | "PASSWORD_HASH_ITERATIONS" | "CLOUDINARY_CLOUD_NAME" | "CLOUDINARY_API_KEY" | "CLOUDINARY_API_SECRET">> {}
 }
 declare module "*.txt" {
 	const value: string;

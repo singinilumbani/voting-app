@@ -8,19 +8,6 @@ const OfflineBanner = dynamic(
   { ssr: false },
 );
 
-const SessionExpiredDialog = dynamic(
-  () =>
-    import("./SessionExpiredDialog").then(
-      (module) => module.SessionExpiredDialog,
-    ),
-  { ssr: false },
-);
-
 export function LazyGlobalDialogs() {
-  return (
-    <>
-      <OfflineBanner />
-      <SessionExpiredDialog />
-    </>
-  );
+  return <OfflineBanner />;
 }

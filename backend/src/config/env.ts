@@ -12,6 +12,11 @@ const configSchema = z
   .object({
     APP_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
     DB_DRIVER: z.enum(['pg', 'neon']).default('pg'),
+    ENABLE_LOCAL_SCHEDULER: z.preprocess(
+      (value) => (value === 'true' ? true : value === 'false' ? false : value),
+      z.boolean().optional()
+    ),
+    LOCAL_QUEUE_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
     DATABASE_URL: z.string().url().optional(),
     PORT: z.coerce.number().int().min(1).max(65535).default(8787),
     APP_BASE_URL: z.string().url().default('http://localhost:3000'),
@@ -32,9 +37,6 @@ const configSchema = z
       (value) => (value === 'true' ? true : value === 'false' ? false : value),
       z.boolean().default(false)
     ),
-    EMAIL_PROVIDER: z.enum(['console', 'brevo']).default('console'),
-    BREVO_API_KEY: z.string().optional(),
-    EMAIL_FROM: z.string().email().default('noreply@example.test'),
     CLOUDINARY_CLOUD_NAME: z.string().optional(),
     CLOUDINARY_API_KEY: z.string().optional(),
     CLOUDINARY_API_SECRET: z.string().optional(),
@@ -79,6 +81,16 @@ const configSchema = z
         path: ['RATE_LIMIT_IP_MULTIPLIER']
       });
     }
+    if (
+      value.ENABLE_LOCAL_SCHEDULER === true &&
+      (value.APP_ENV === 'staging' || value.APP_ENV === 'production')
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'ENABLE_LOCAL_SCHEDULER is not allowed in staging or production',
+        path: ['ENABLE_LOCAL_SCHEDULER']
+      });
+    }
     if (value.TRUSTED_PROXY === 'vercel' && !value.PROXY_SHARED_SECRET) {
       context.addIssue({
         code: 'custom',
@@ -110,13 +122,6 @@ const configSchema = z
           path: ['COOKIE_DOMAIN']
         });
       }
-    }
-    if (value.EMAIL_PROVIDER === 'brevo' && !value.BREVO_API_KEY) {
-      context.addIssue({
-        code: 'custom',
-        message: 'BREVO_API_KEY is required when EMAIL_PROVIDER=brevo',
-        path: ['BREVO_API_KEY']
-      });
     }
   });
 
@@ -156,6 +161,8 @@ export function parseEmailProviderKeys(value: string): EmailProviderKeyConfig[] 
 export interface AppConfig {
   appEnv: z.infer<typeof configSchema>['APP_ENV'];
   dbDriver: z.infer<typeof configSchema>['DB_DRIVER'];
+  enableLocalScheduler: boolean;
+  localQueuePollIntervalMs: number;
   databaseUrl?: string;
   port: number;
   appBaseUrl: string;
@@ -166,9 +173,6 @@ export interface AppConfig {
   passwordHashTargetIterations: number;
   passwordHashMaxIterations: number;
   enableEmailVerification: boolean;
-  emailProvider: 'console' | 'brevo';
-  brevoApiKey?: string;
-  emailFrom: string;
   cloudinaryCloudName?: string;
   cloudinaryApiKey?: string;
   cloudinaryApiSecret?: string;
@@ -203,6 +207,8 @@ export function loadConfig(source: unknown): AppConfig {
   return {
     appEnv: parsed.APP_ENV,
     dbDriver: parsed.DB_DRIVER,
+    enableLocalScheduler: parsed.ENABLE_LOCAL_SCHEDULER ?? parsed.APP_ENV === 'development',
+    localQueuePollIntervalMs: parsed.LOCAL_QUEUE_POLL_INTERVAL_MS,
     ...(parsed.DATABASE_URL === undefined ? {} : { databaseUrl: parsed.DATABASE_URL }),
     port: parsed.PORT,
     appBaseUrl: parsed.APP_BASE_URL,
@@ -215,9 +221,6 @@ export function loadConfig(source: unknown): AppConfig {
     passwordHashTargetIterations: parsed.PASSWORD_HASH_TARGET_ITERATIONS,
     passwordHashMaxIterations: parsed.PASSWORD_HASH_MAX_ITERATIONS,
     enableEmailVerification: parsed.ENABLE_EMAIL_VERIFICATION,
-    emailProvider: parsed.EMAIL_PROVIDER,
-    ...(parsed.BREVO_API_KEY === undefined ? {} : { brevoApiKey: parsed.BREVO_API_KEY }),
-    emailFrom: parsed.EMAIL_FROM,
     ...(parsed.CLOUDINARY_CLOUD_NAME === undefined
       ? {}
       : { cloudinaryCloudName: parsed.CLOUDINARY_CLOUD_NAME }),

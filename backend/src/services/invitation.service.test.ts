@@ -3,7 +3,10 @@ import { InvitationService } from './invitation.service.js';
 import type { RosterRepository } from '../repositories/roster.repository.js';
 import type { EmailDispatcherService } from './email.service.js';
 
-function makeContext() {
+function makeContext(
+  dispatchCounts = { notSent: 0, queued: 1, sent: 0, failed: 0 },
+  dailyCapacity = 300
+) {
   const members = [
     {
       id: 'member-1',
@@ -41,7 +44,7 @@ function makeContext() {
       Object.assign(member, values);
       return member;
     },
-    dispatchCount: async () => ({ notSent: 0, queued: 1, sent: 0, failed: 0 }),
+    dispatchCount: async () => dispatchCounts,
     withTransaction: async () => undefined
   } as unknown as RosterRepository;
   const enqueued: Array<{ token: string }> = [];
@@ -50,7 +53,7 @@ function makeContext() {
       enqueued.push({ token: input.token });
     },
     processEmailQueue: async () => ({ sent: 1, failed: 0, retried: 0 }),
-    estimatedDailyCapacity: async () => 600
+    estimatedDailyCapacity: async () => dailyCapacity
   } as unknown as EmailDispatcherService;
   return { repository, dispatcher, enqueued, members };
 }
@@ -74,18 +77,43 @@ describe('InvitationService', () => {
     expect(context.members[0]?.votingTokenHash).not.toBe(oldHash);
   });
 
-  it('returns status counts and capacity', async () => {
-    const context = makeContext();
+  it.each([
+    {
+      dispatchCounts: { notSent: 2, queued: 3, sent: 4, failed: 1 },
+      expectedTotal: 10,
+      queuePending: true
+    },
+    {
+      dispatchCounts: { notSent: 2, queued: 0, sent: 4, failed: 1 },
+      expectedTotal: 7,
+      queuePending: false
+    }
+  ])('returns typed status counts and capacity for queued count $dispatchCounts.queued', async ({
+    dispatchCounts,
+    expectedTotal,
+    queuePending
+  }) => {
+    const context = makeContext(dispatchCounts, 300);
     const service = new InvitationService(context.repository, context.dispatcher, {
       tokenHmacSecret: 'voting-secret-at-least-32-characters',
       appBaseUrl: 'https://app.example.test',
       invitationDispatchPerStationPerHour: 6,
       invitationResendPerMemberPerHour: 10
     });
-    await expect(service.status('host-1', 'station-1')).resolves.toMatchObject({
-      queued: 1,
-      estimatedDailyCapacity: 600
+    const result = await service.status('host-1', 'station-1');
+
+    expect(result).toEqual({
+      counts: {
+        total: expectedTotal,
+        ...dispatchCounts
+      },
+      queuePending,
+      estimatedDailyCapacity: 300
     });
+    expect(typeof result.queuePending).toBe('boolean');
+    for (const value of Object.values(result.counts)) {
+      expect(typeof value).toBe('number');
+    }
   });
 
   it('does not dispatch after CLOSED', async () => {

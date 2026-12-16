@@ -167,6 +167,38 @@ describe.skipIf(process.env.DATABASE_URL === undefined)('host authentication HTT
     expect(allowed.status).toBe(200);
   });
 
+  it('resends verification only for an existing unverified host', async () => {
+    const config = loadConfig({
+      ...process.env,
+      APP_ENV: 'test',
+      PASSWORD_HASH_ITERATIONS: '1000',
+      ENABLE_EMAIL_VERIFICATION: 'true'
+    });
+    const app = createAuthApp(config, client, mailer);
+    const signup = await request(app).post('/api/v1/host/auth/signup').send({
+      username: 'resendhost',
+      password: 'ResendHostPassword123!',
+      email: 'resend-host@example.test',
+      accountType: 'LONG_TERM',
+      termsAccepted: true
+    });
+    expect(signup.status).toBe(202);
+
+    const before = mailer.messages.filter((message) => message.key === 'host.verify_email').length;
+    const resend = await request(app)
+      .post('/api/v1/host/auth/resend-verification')
+      .send({ email: 'resend-host@example.test' });
+    const unknown = await request(app)
+      .post('/api/v1/host/auth/resend-verification')
+      .send({ email: 'unknown-resend@example.test' });
+    const after = mailer.messages.filter((message) => message.key === 'host.verify_email').length;
+
+    expect(resend.status).toBe(202);
+    expect(unknown.status).toBe(202);
+    expect(resend.body).toEqual(unknown.body);
+    expect(after).toBe(before + 1);
+  });
+
   it('updates the profile and password, exports data, and deletes the account', async () => {
     const config = loadConfig({
       ...process.env,

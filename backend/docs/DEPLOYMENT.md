@@ -30,10 +30,7 @@ The table is the complete runtime configuration matrix. `Local` is development, 
 | `PASSWORD_HASH_TARGET_ITERATIONS` | OWASP target work factor | `600000` | `600000` | `600000` | No |
 | `PASSWORD_HASH_MAX_ITERATIONS` | Rehash ceiling | `5000` | `5000` | `5000` until paid-plan decision | No |
 | `ENABLE_EMAIL_VERIFICATION` | Enforce host email verification | `false` | `false` | Owner decision | No |
-| `EMAIL_PROVIDER` | Legacy host-email provider | `console` | `console` or `brevo` | `console` or `brevo` | No |
-| `BREVO_API_KEY` | Legacy Brevo API key | Empty | Required if provider is Brevo | Required if provider is Brevo | Yes |
-| `EMAIL_FROM` | Legacy host-email sender | `noreply@example.test` | Owner verified sender | Owner verified sender | No |
-| `EMAIL_PROVIDER_KEYS` | Dispatch provider-key pool | `[]` | JSON provider-key array | JSON provider-key array | Yes |
+| `EMAIL_PROVIDER_KEYS` | Provider selection, credentials, senders and limits | `[]` | JSON provider-key array | JSON provider-key array | Yes |
 | `EMAIL_PAYLOAD_SECRET` | AES-GCM payload encryption key | 32+ character local value | 32+ character staging secret | 32+ character official secret | Yes |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary account name | Owner local account | Owner staging account | Owner official account | No |
 | `CLOUDINARY_API_KEY` | Cloudinary API key | Owner local value | Owner staging value | Owner official value | No |
@@ -70,6 +67,8 @@ The table is the complete runtime configuration matrix. `Local` is development, 
 ## Email provider secret
 
 Set `EMAIL_PAYLOAD_SECRET` to a private random value of at least 32 characters.
+
+`EMAIL_PROVIDER` and the scalar `BREVO_API_KEY` and `EMAIL_FROM` settings are legacy and ignored. The provider pool is authoritative; when it is empty, the dispatcher uses the console provider.
 
 Set `EMAIL_PROVIDER_KEYS` to one JSON array containing one entry per provider key:
 

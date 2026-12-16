@@ -11,6 +11,8 @@ describe('loadConfig', () => {
     ).toEqual({
       appEnv: 'production',
       dbDriver: 'pg',
+      enableLocalScheduler: false,
+      localQueuePollIntervalMs: 5000,
       port: 8787,
       appBaseUrl: 'http://localhost:3000',
       cookieDomain: '',
@@ -19,8 +21,6 @@ describe('loadConfig', () => {
       passwordHashTargetIterations: 600_000,
       passwordHashMaxIterations: 5_000,
       enableEmailVerification: false,
-      emailProvider: 'console',
-      emailFrom: 'noreply@example.test',
       cloudinaryUploadFolder: 'voting-app',
       cloudinaryEnvPrefix: 'prod',
       publicPollBallotCeiling: 2_500,
@@ -44,12 +44,24 @@ describe('loadConfig', () => {
     });
   });
 
-  it('parses authentication settings and requires a Brevo API key', () => {
+  it('parses email verification and uses the provider pool instead of legacy settings', () => {
     expect(
       loadConfig({
         PASSWORD_HASH_ITERATIONS: '25000',
         PASSWORD_HASH_MAX_ITERATIONS: '25000',
         ENABLE_EMAIL_VERIFICATION: 'true',
+        EMAIL_PROVIDER: 'console',
+        BREVO_API_KEY: 'legacy-value-is-ignored',
+        EMAIL_FROM: 'legacy@example.test',
+        EMAIL_PROVIDER_KEYS: JSON.stringify([
+          {
+            id: 'brevo-primary',
+            provider: 'brevo',
+            apiKey: 'pool-value',
+            from: 'noreply@example.test',
+            dailyLimit: 300
+          }
+        ]),
         COOKIE_DOMAIN: '.example.test',
         APP_BASE_URL: 'https://app.example.test'
       })
@@ -58,9 +70,10 @@ describe('loadConfig', () => {
       passwordHashTargetIterations: 600_000,
       passwordHashMaxIterations: 25_000,
       enableEmailVerification: true,
+      emailProviderKeys: [{ id: 'brevo-primary', provider: 'brevo' }],
       cookieDomain: '.example.test'
     });
-    expect(() => loadConfig({ EMAIL_PROVIDER: 'brevo' })).toThrow();
+    expect(loadConfig({ EMAIL_PROVIDER: 'console' })).not.toHaveProperty('emailProvider');
   });
 
   it('parses database driver settings and rejects invalid settings', () => {
@@ -73,9 +86,21 @@ describe('loadConfig', () => {
       dbDriver: 'neon',
       databaseUrl: 'postgres://user:password@localhost/vote_app_dev'
     });
-
     expect(() => loadConfig({ DB_DRIVER: 'sqlite' })).toThrow();
     expect(() => loadConfig({ DATABASE_URL: 'not-a-url' })).toThrow();
+  });
+
+  it('defaults the local scheduler by environment and validates its settings', () => {
+    expect(loadConfig({}).enableLocalScheduler).toBe(true);
+    expect(loadConfig({ APP_ENV: 'test' }).enableLocalScheduler).toBe(false);
+    expect(loadConfig({ APP_ENV: 'staging' }).enableLocalScheduler).toBe(false);
+    expect(loadConfig({ APP_ENV: 'production' }).enableLocalScheduler).toBe(false);
+    expect(loadConfig({ ENABLE_LOCAL_SCHEDULER: 'false' }).enableLocalScheduler).toBe(false);
+    expect(loadConfig({ LOCAL_QUEUE_POLL_INTERVAL_MS: '1250' }).localQueuePollIntervalMs).toBe(1250);
+    expect(() => loadConfig({ APP_ENV: 'staging', ENABLE_LOCAL_SCHEDULER: 'true' })).toThrow();
+    expect(() => loadConfig({ APP_ENV: 'production', ENABLE_LOCAL_SCHEDULER: 'true' })).toThrow();
+    expect(() => loadConfig({ LOCAL_QUEUE_POLL_INTERVAL_MS: '999' })).toThrow();
+    expect(() => loadConfig({ LOCAL_QUEUE_POLL_INTERVAL_MS: '1000.5' })).toThrow();
   });
 
   it('loads Cloudinary upload credentials and folder settings', () => {

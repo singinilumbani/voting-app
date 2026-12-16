@@ -7,6 +7,8 @@ import { createContainer } from './container.js';
 import { createErrorHandler } from './core/error-handler.js';
 import { createLogger } from './core/logger.js';
 import { createRequestTimeout } from './middleware/request-timeout.js';
+import type { DbClient, DbTransaction } from './db/client.js';
+import { HostAuthService } from './services/host-auth.service.js';
 
 describe('GET /api/v1/health', () => {
   it('returns the runtime environment and an ISO timestamp', async () => {
@@ -73,6 +75,52 @@ describe('GET /api/v1/health', () => {
     expect(malformed.status).toBe(400);
     expect(malformed.body.error.key).toBe('errors.request.body_invalid');
     expect(JSON.stringify(oversized.body)).not.toContain('payload');
+  });
+});
+
+describe('host auth dependency wiring', () => {
+  it('provides an auth service to a request when a database client is configured', async () => {
+    const client: DbClient = {
+      db: {} as DbClient['db'],
+      withTransaction: async <T>(
+        callback: (transaction: DbTransaction) => Promise<T>
+      ): Promise<T> => {
+        void callback;
+        throw new Error('Unexpected transaction in auth wiring test');
+      },
+      close: async () => undefined
+    };
+    const config = loadConfig({
+      APP_ENV: 'test',
+      DATABASE_URL: 'postgres://localhost/vote_app_test',
+      TOKEN_HMAC_SECRET: 'test-token-hmac-secret-value-at-least-32-chars'
+    });
+    const dependencies = createContainer(config, {
+      createDatabaseClient: async () => client
+    });
+    const forgotPassword = vi
+      .spyOn(HostAuthService.prototype, 'forgotPassword')
+      .mockResolvedValue(undefined);
+
+    try {
+      const app = createApp(dependencies);
+      for (const prefix of ['/api/v1/host/auth', '/api/v1/auth']) {
+        const response = await request(app)
+          .post(`${prefix}/forgot-password`)
+          .send({ email: 'unknown@example.test' });
+
+        expect(response.status).toBe(202);
+        expect(response.body.messageKey).toBe('status.host_auth.password_reset_if_exists');
+      }
+      expect(forgotPassword).toHaveBeenCalledTimes(2);
+      expect(forgotPassword).toHaveBeenNthCalledWith(
+        1,
+        'unknown@example.test',
+        '127.0.0.1'
+      );
+    } finally {
+      forgotPassword.mockRestore();
+    }
   });
 });
 

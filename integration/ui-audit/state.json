@@ -1,0 +1,27 @@
+{
+  "openStation": {
+    "id": "fb29d643-b0c4-4eda-865e-e8fd82bd82ce",
+    "publicId": "b7fb31b5ab0191b61ce0a38e0518b9fb",
+    "mode": "Open (Mode B)",
+    "status": "OPEN",
+    "source": "local API"
+  },
+  "ui2Host": {
+    "username": "uiaudithostmxq09vtz1okm",
+    "email": "msiyawanthu+ui-audit-mxq09vtz1okm@gmail.com"
+  },
+  "ui3Host": {
+    "username": "ui3hostmxq21xu673f88c",
+    "email": "msiyawanthu+ui3-mxq21xu673f88c@gmail.com"
+  },
+  "restrictedStation": {
+    "id": "7677354d-0af7-4300-aefd-569c61a40e65",
+    "publicId": "fca208f2dc522d5d93c52bce35295cd9",
+    "mode": "Restricted (Mode A)",
+    "status": "OPEN",
+    "source": "local API",
+    "invitationStatus": {
+      "SENT": 1
+    }
+  }
+}

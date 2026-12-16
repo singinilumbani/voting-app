@@ -1,0 +1,183 @@
+{
+  "discoveredFrom": "frontend/src/app/**/page.tsx",
+  "screenInventory": "frontend/docs/screens.md",
+  "routeCount": 27,
+  "legacyCandidates": [],
+  "legacyReview": {
+    "voterRegistration": "No voter-registration page was discovered; the screen inventory describes Restricted email-and-token sign-in.",
+    "approvalQueue": "No approval-queue page was discovered.",
+    "mobileOnlyGate": "No mobile-only gate page was discovered; the screen inventory says station settings have no such gate."
+  },
+  "emailNote": "Email delivery and email verification are not implemented. Email-related pages are inventoried, but missing sending or verification behavior is not a UI failure.",
+  "routes": [
+    {
+      "route": "/",
+      "source": "src/app/page.tsx",
+      "generation": "v4",
+      "screen": "Public landing"
+    },
+    {
+      "route": "/check-email",
+      "source": "src/app/check-email/page.tsx",
+      "generation": "v4",
+      "screen": "Recovery confirmation"
+    },
+    {
+      "route": "/dev/components",
+      "source": "src/app/dev/components/page.tsx",
+      "generation": "utility",
+      "screen": "Development component sheet"
+    },
+    {
+      "route": "/forgot-password",
+      "source": "src/app/forgot-password/page.tsx",
+      "generation": "v4",
+      "screen": "Password recovery"
+    },
+    {
+      "route": "/host",
+      "source": "src/app/host/page.tsx",
+      "generation": "v4",
+      "screen": "Host dashboard"
+    },
+    {
+      "route": "/host/billing",
+      "source": "src/app/host/billing/page.tsx",
+      "generation": "v4",
+      "screen": "Host billing placeholder"
+    },
+    {
+      "route": "/host/profile",
+      "source": "src/app/host/profile/page.tsx",
+      "generation": "v4",
+      "screen": "Host profile"
+    },
+    {
+      "route": "/host/stations/[id]",
+      "source": "src/app/host/stations/[id]/page.tsx",
+      "generation": "v4",
+      "screen": "Station detail overview"
+    },
+    {
+      "route": "/host/stations/[id]/[tab]",
+      "source": "src/app/host/stations/[id]/[tab]/page.tsx",
+      "generation": "v4",
+      "screen": "Station tab route",
+      "documentedTabs": [
+        "overview",
+        "candidates",
+        "roster",
+        "analytics",
+        "settings"
+      ]
+    },
+    {
+      "route": "/host/stations/[id]/edit",
+      "source": "src/app/host/stations/[id]/edit/page.tsx",
+      "generation": "v4",
+      "screen": "Edit station wizard"
+    },
+    {
+      "route": "/host/stations/new",
+      "source": "src/app/host/stations/new/page.tsx",
+      "generation": "v4",
+      "screen": "Station setup wizard"
+    },
+    {
+      "route": "/maintenance",
+      "source": "src/app/maintenance/page.tsx",
+      "generation": "utility",
+      "screen": "Maintenance notice"
+    },
+    {
+      "route": "/offline",
+      "source": "src/app/offline/page.tsx",
+      "generation": "utility",
+      "screen": "Offline notice"
+    },
+    {
+      "route": "/privacy",
+      "source": "src/app/privacy/page.tsx",
+      "generation": "utility",
+      "screen": "Privacy policy"
+    },
+    {
+      "route": "/reset-link-expired",
+      "source": "src/app/reset-link-expired/page.tsx",
+      "generation": "v4",
+      "screen": "Expired reset link"
+    },
+    {
+      "route": "/reset-password",
+      "source": "src/app/reset-password/page.tsx",
+      "generation": "v4",
+      "screen": "Reset password"
+    },
+    {
+      "route": "/reset-success",
+      "source": "src/app/reset-success/page.tsx",
+      "generation": "v4",
+      "screen": "Reset complete"
+    },
+    {
+      "route": "/s/[publicId]",
+      "source": "src/app/s/[publicId]/page.tsx",
+      "generation": "v4",
+      "screen": "Public station"
+    },
+    {
+      "route": "/s/[publicId]/ballot",
+      "source": "src/app/s/[publicId]/ballot/page.tsx",
+      "generation": "v4",
+      "screen": "Open poll ballot"
+    },
+    {
+      "route": "/s/[publicId]/results",
+      "source": "src/app/s/[publicId]/results/page.tsx",
+      "generation": "v4",
+      "screen": "Public results"
+    },
+    {
+      "route": "/s/[publicId]/success",
+      "source": "src/app/s/[publicId]/success/page.tsx",
+      "generation": "v4",
+      "screen": "Voting confirmation"
+    },
+    {
+      "route": "/s/[publicId]/vote",
+      "source": "src/app/s/[publicId]/vote/page.tsx",
+      "generation": "v4",
+      "screen": "Voter entry (email and invitation token for Restricted mode)"
+    },
+    {
+      "route": "/terms",
+      "source": "src/app/terms/page.tsx",
+      "generation": "utility",
+      "screen": "Terms of use"
+    },
+    {
+      "route": "/verification-link-expired",
+      "source": "src/app/verification-link-expired/page.tsx",
+      "generation": "v4",
+      "screen": "Expired verification link"
+    },
+    {
+      "route": "/verify-email",
+      "source": "src/app/verify-email/page.tsx",
+      "generation": "v4",
+      "screen": "Verify email"
+    },
+    {
+      "route": "/verify-email-pending",
+      "source": "src/app/verify-email-pending/page.tsx",
+      "generation": "v4",
+      "screen": "Verification pending"
+    },
+    {
+      "route": "/verify-email-verified",
+      "source": "src/app/verify-email-verified/page.tsx",
+      "generation": "v4",
+      "screen": "Verification success"
+    }
+  ]
+}

@@ -2,6 +2,9 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../../config/env.js';
 import { createDbClient } from '../factory.js';
+import { config as loadDotenv } from 'dotenv';
+
+loadDotenv({ path: '.env.local' });
 
 async function main(): Promise<void> {
   const config = loadConfig(process.env);

@@ -213,6 +213,14 @@ export function ExpiredLinkPage() {
 export function VerificationPendingPage() {
   const t = useT();
   const [seconds, setSeconds] = useState(60);
+  const [email] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : window.sessionStorage.getItem("host:pending-verification-email") ?? "",
+  );
+  const [loading, setLoading] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
 
   useEffect(() => {
     if (seconds === 0) return;
@@ -223,16 +231,43 @@ export function VerificationPendingPage() {
     return () => window.clearTimeout(timer);
   }, [seconds]);
 
+  async function resend() {
+    if (!email) {
+      setResendError("auth.validation.email");
+      return;
+    }
+    setLoading(true);
+    setResendError(null);
+    try {
+      await authApi.resendVerification(email);
+      setResent(true);
+      setSeconds(60);
+    } catch (requestError) {
+      setResendError(errorKey(requestError));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <AuthPageCard
       title={t("auth.verificationPendingTitle")}
       description={t("auth.verificationPendingDescription")}
     >
-      <M3Button type="button" disabled>
+      <M3Button
+        type="button"
+        disabled={seconds > 0 || loading || !email}
+        loading={loading}
+        onClick={() => void resend()}
+      >
         {t("auth.verificationResend")}
       </M3Button>
       <p role="status">
-        {seconds > 0
+        {resendError
+          ? t(resendError)
+          : resent
+            ? t("auth.verificationResendSent")
+            : seconds > 0
           ? t("auth.verificationResendCooldown", { seconds })
           : t("auth.verificationResendUnavailable")}
       </p>

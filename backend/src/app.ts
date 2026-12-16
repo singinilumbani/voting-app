@@ -37,6 +37,7 @@ export function createApp(deps: AppDependencies) {
 
   app.get('/api/v1/health', deps.healthController.get);
   app.use('/api/v1/host/auth', createHostAuthRouter(deps.hostAuthController));
+  app.use('/api/v1/auth', createHostAuthRouter(deps.hostAuthController));
   app.use(
     '/api/v1/host/stations',
     createHostStationsRouter(

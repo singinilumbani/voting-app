@@ -133,6 +133,7 @@ export const MESSAGE_KEYS = Object.freeze({
       passwordResetIfExists: 'status.host_auth.password_reset_if_exists',
       passwordReset: 'status.host_auth.password_reset',
       emailVerified: 'status.host_auth.email_verified',
+      verificationEmailSentIfExists: 'status.host_auth.verification_email_sent_if_exists',
       passwordChanged: 'status.host_auth.password_changed'
     }),
     vote: Object.freeze({

@@ -284,6 +284,37 @@ export class HostAuthService {
     }
   }
 
+  async resendVerification(email: string, ip: string): Promise<void> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const ipAllowed = await (this.dependencies.ipRateLimiter ?? this.dependencies.rateLimiter).consume(
+      `verify-resend:ip:${ip}`
+    );
+    const emailAllowed = await this.dependencies.rateLimiter.consume(
+      `verify-resend:email:${normalizedEmail}`
+    );
+    if (!ipAllowed || !emailAllowed) {
+      throw new AppError(MESSAGE_KEYS.errors.hostAuth.rateLimited, 429);
+    }
+    if (!this.dependencies.config.enableEmailVerification) {
+      return;
+    }
+
+    const user = await this.repository.findUserByEmail(normalizedEmail);
+    if (!user || user.emailVerifiedAt !== null) {
+      return;
+    }
+
+    await this.repository.deleteVerificationTokensForUser(user.id);
+    try {
+      await this.sendVerificationEmail(user.id, user.email, this.now());
+    } catch (error) {
+      if (!(error instanceof EmailDeliveryError)) {
+        throw error;
+      }
+      await this.repository.deleteVerificationTokensForUser(user.id);
+    }
+  }
+
   async resetPassword(token: string, newPassword: string): Promise<void> {
     this.validatePassword(newPassword);
     const bytes = decodeOpaqueToken(token);

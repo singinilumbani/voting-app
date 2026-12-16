@@ -10,6 +10,8 @@ function config(keys: AppConfig['emailProviderKeys']): AppConfig {
   return {
     appEnv: 'test',
     dbDriver: 'pg',
+    enableLocalScheduler: false,
+    localQueuePollIntervalMs: 5000,
     port: 8787,
     appBaseUrl: 'http://localhost:3000',
     cookieDomain: '',
@@ -18,8 +20,6 @@ function config(keys: AppConfig['emailProviderKeys']): AppConfig {
     passwordHashTargetIterations: 600000,
     passwordHashMaxIterations: 5000,
     enableEmailVerification: false,
-    emailProvider: 'console',
-    emailFrom: 'noreply@example.test',
     cloudinaryUploadFolder: 'voting-app',
     publicPollBallotCeiling: 2500,
     rosterMaxMembers: 2500,
@@ -99,8 +99,10 @@ function job(overrides: Record<string, unknown> = {}): TestJob {
 describe('EmailDispatcherService', () => {
   it('moves from 429 Brevo to the next key', async () => {
     let call = 0;
-    const fetcher = (async () => {
+    const requests: Array<{ url: string; init?: RequestInit }> = [];
+    const fetcher = (async (input, init) => {
       call += 1;
+      requests.push({ url: String(input), init });
       return new Response(null, { status: call === 1 ? 429 : 201 });
     }) as typeof fetch;
     const repo = repository(job(), [
@@ -119,6 +121,8 @@ describe('EmailDispatcherService', () => {
     const result = await dispatcher.processEmailQueue(20);
     expect(result.sent).toBe(1);
     expect(call).toBe(2);
+    expect(requests[0]?.url).toBe('https://api.brevo.com/v3/smtp/email');
+    expect(new Headers(requests[0]?.init?.headers).get('api-key')).toBe('secret-brevo');
   });
 
   it('skips cooldown keys and allows them after cooldown expiry', async () => {

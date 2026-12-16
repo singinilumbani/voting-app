@@ -10,6 +10,7 @@ export function createHostAuthRouter(controller: HostAuthController): Router {
   router.post('/logout', controller.logout);
   router.get('/me', requireHost, controller.me);
   router.post('/forgot-password', controller.forgotPassword);
+  router.post('/resend-verification', controller.resendVerification);
   router.post('/reset-password', controller.resetPassword);
   router.get('/verify-email', controller.verifyEmail);
   router.patch('/profile', requireHost, controller.profile);

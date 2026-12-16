@@ -1,5 +1,3 @@
-<!-- Copy of the backend's docs/api.md. Refresh procedure: see docs/DEVELOPMENT.md. -->
-
 # Backend API reference
 
 All JSON errors use:
@@ -30,6 +28,8 @@ Host authentication uses the `host_session` HttpOnly cookie. Internal mode value
 | `POST` | `/api/v1/host/auth/change-tier` | Host session | Temporary/long-term tier |
 | `POST` | `/api/v1/host/auth/export-data` | Host session | Account export |
 | `DELETE` | `/api/v1/host/auth/account` | Host session | Body `{ "confirm": "DELETE" }`; permanent account deletion |
+
+For compatibility with the frontend API proxy, the same host-auth routes are also mounted under `/api/v1/auth`. The canonical backend path remains `/api/v1/host/auth`.
 
 ## Host stations
 
@@ -133,7 +133,27 @@ Roster writes return `403 errors.roster.locked` outside `DRAFT`. Public Poll sta
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/host/stations/:stationId/invitations/dispatch` | None | `{ notSent, queued, sent, failed, queued }` |
 | `POST` | `/api/v1/host/stations/:stationId/roster/members/:memberId/resend` | None | `{ memberId, status: "QUEUED" }` |
-| `GET` | `/api/v1/host/stations/:stationId/invitations/status` | None | Counts plus `queuePending` and `estimatedDailyCapacity` |
+| `GET` | `/api/v1/host/stations/:stationId/invitations/status` | None | `{ counts: { total, notSent, queued, sent, failed }, queuePending, estimatedDailyCapacity }` |
+
+The invitation status response uses numeric counts and a boolean queue indicator:
+
+```json
+{
+  "counts": {
+    "total": 11,
+    "notSent": 2,
+    "queued": 3,
+    "sent": 5,
+    "failed": 1
+  },
+  "queuePending": true,
+  "estimatedDailyCapacity": 300
+}
+```
+
+`counts.total` is the sum of the four dispatch statuses. `queuePending` is `true`
+only when `counts.queued` is greater than zero. `estimatedDailyCapacity` is the
+sum of the remaining daily limits across enabled email provider keys.
 
 Dispatch and resend are allowed in `DRAFT` and `OPEN`, never in `CLOSED`.
 Tokens are never returned or logged.

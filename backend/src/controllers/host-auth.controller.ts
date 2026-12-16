@@ -23,6 +23,7 @@ const loginSchema = z.object({
   password: z.string().min(1).max(256)
 });
 const forgotPasswordSchema = z.object({ email: z.email().max(320) });
+const resendVerificationSchema = z.object({ email: z.email().max(320) });
 const resetPasswordSchema = z.object({ token: z.string().min(1), password: passwordSchema });
 const profileSchema = z
   .object({
@@ -92,6 +93,17 @@ export class HostAuthController {
       response.locals.clientIp ?? 'unknown'
     );
     response.status(202).json({ messageKey: MESSAGE_KEYS.status.hostAuth.passwordResetIfExists });
+  };
+
+  readonly resendVerification: RequestHandler = async (request, response) => {
+    const input = parseBody(resendVerificationSchema, request.body);
+    await this.serviceFor(response).resendVerification(
+      input.email.trim().toLowerCase(),
+      response.locals.clientIp ?? 'unknown'
+    );
+    response.status(202).json({
+      messageKey: MESSAGE_KEYS.status.hostAuth.verificationEmailSentIfExists
+    });
   };
 
   readonly resetPassword: RequestHandler = async (request, response) => {

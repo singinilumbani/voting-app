@@ -16,6 +16,11 @@ export function LandingPage() {
   const [pollValue, setPollValue] = useState("");
   const [pollError, setPollError] = useState(false);
 
+  function handleVerificationRequired(email: string) {
+    window.sessionStorage.setItem("host:pending-verification-email", email);
+    router.push("/verify-email-pending");
+  }
+
   function joinPoll(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const publicId = parsePollPublicId(pollValue);
@@ -96,7 +101,7 @@ export function LandingPage() {
         open={authOpen}
         onClose={() => setAuthOpen(false)}
         onAuthenticated={() => router.push("/host")}
-        onVerificationRequired={() => router.push("/verify-email-pending")}
+        onVerificationRequired={handleVerificationRequired}
       />
     </main>
   );

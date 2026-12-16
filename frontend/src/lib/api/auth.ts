@@ -83,6 +83,17 @@ export const authApi = {
       body,
     });
   },
+  resendVerification(email: string) {
+    const body = z.object({ email: z.string().email() }).parse({ email });
+    return apiFetch(
+      "/api/v1/host/auth/resend-verification",
+      authStatusSchema,
+      {
+        method: "POST",
+        body,
+      },
+    );
+  },
   resetPassword(input: { token: string; password: string }) {
     const body = z
       .object({

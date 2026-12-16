@@ -35,6 +35,15 @@ pnpm dev:worker
 
 The Worker entrypoint uses Node.js HTTP compatibility through Cloudflare's `httpServerHandler`. No Cloudflare login or deployment is needed for local development. Do not commit `.dev.vars` or other secrets.
 
+The Node development server runs a local scheduler by default when `APP_ENV=development`.
+It performs an initial queue/station tick one second after the server starts, then repeats
+at `LOCAL_QUEUE_POLL_INTERVAL_MS` (default `5000`, minimum `1000`). This processes queued
+emails and due station transitions through the same job path as the Worker’s
+`* * * * *` cron trigger. Set `ENABLE_LOCAL_SCHEDULER=false` to disable it. The setting
+defaults to `false` outside development, and explicitly enabling it in staging or
+production fails configuration validation. This local scheduler is wired only into
+`src/server.ts`; the Worker’s scheduled handlers and hourly/daily cron jobs are unchanged.
+
 ## Database
 
 Use PostgreSQL database `vote_app_dev` locally and `vote_app_test` for integration tests. Set `DATABASE_URL` in the process environment. `DB_DRIVER=pg` uses node-postgres for local Node/test runs; Wrangler sets `DB_DRIVER=neon` and uses the Neon WebSocket Pool. Configure the Neon `DATABASE_URL` as a Worker secret. The Worker creates and closes a database pool for each request.
@@ -56,7 +65,7 @@ The demo host email defaults to `demo-host@example.test`; override it with `DEMO
 
 ## Host accounts
 
-The host API lives under `/api/v1/host/auth`. Configure `APP_BASE_URL` for verification/reset links, `COOKIE_DOMAIN` for deployments that require a cookie domain (leave it empty locally), and `PASSWORD_HASH_ITERATIONS` for the PBKDF2-SHA256 hasher (default: `5000`). Session cookies are always Secure, HttpOnly and SameSite=Lax. Email verification is disabled by default for beta; set `ENABLE_EMAIL_VERIFICATION=true` to require a single-use verification link. `EMAIL_PROVIDER=console` is the default; it logs only the template key and content with the link redacted, so no recipient, token, or credential is logged. Set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, and `EMAIL_FROM` to use Brevo delivery. Email services in this module only accept host verification/reset messages; no voter email path is provided.
+The host API lives under `/api/v1/host/auth`. Configure `APP_BASE_URL` for verification/reset links, `COOKIE_DOMAIN` for deployments that require a cookie domain (leave it empty locally), and `PASSWORD_HASH_ITERATIONS` for the PBKDF2-SHA256 hasher (default: `5000`). Session cookies are always Secure, HttpOnly and SameSite=Lax. Email verification is disabled by default for beta; set `ENABLE_EMAIL_VERIFICATION=true` to require a single-use verification link. Configure delivery with the `EMAIL_PROVIDER_KEYS` JSON pool; each entry selects a provider and supplies that key's sender and credentials. With an empty pool, delivery uses the console provider, which logs only the template key and redacts links. The old scalar `EMAIL_PROVIDER`, `BREVO_API_KEY`, and `EMAIL_FROM` settings are ignored. Email services in this module only accept host verification/reset messages; no voter email path is provided.
 
 Benchmark the configured password hash without printing the derived hash or benchmark password:
 

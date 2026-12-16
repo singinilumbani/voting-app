@@ -87,12 +87,12 @@ export function createContainer(
       emailService: options.emailService ??
         createEmailService(config, logger, EmailRepository.fromClient(client)),
       rateLimiter:
-        options.rateLimiter ?? createRateLimiter(client, 'strict', 'host-auth', 5, 15 * 60 * 1000),
+        options.rateLimiter ?? createRateLimiter(client, 'strict', 'host-auth', 20, 15 * 60 * 1000),
       ipRateLimiter: createRateLimiter(
         client,
         'strict',
         'host-auth-ip',
-        5,
+        20,
         15 * 60 * 1000,
         true
       ),

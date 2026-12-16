@@ -57,10 +57,18 @@ export class InvitationService {
 
   async status(hostId: string, stationId: string) {
     const station = await this.requireOwnedRestricted(hostId, stationId);
-    const counts = await this.repository.dispatchCount(station.id);
+    const dispatchCounts = await this.repository.dispatchCount(station.id);
+    const counts = {
+      total:
+        dispatchCounts.notSent +
+        dispatchCounts.queued +
+        dispatchCounts.sent +
+        dispatchCounts.failed,
+      ...dispatchCounts
+    };
     return {
-      ...counts,
-      queuePending: counts.notSent + counts.queued + counts.failed,
+      counts,
+      queuePending: counts.queued > 0,
       estimatedDailyCapacity: await this.dispatcher.estimatedDailyCapacity()
     };
   }

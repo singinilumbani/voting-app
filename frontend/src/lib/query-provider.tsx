@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { SessionExpiredDialog } from "@/components/global/SessionExpiredDialog";
 import { M3Banner } from "@/components/ui/primitives";
 import { useT } from "./i18n";
 import { getPublicEnv } from "./env";
@@ -52,6 +53,7 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
         </M3Banner>
       )}
       {children}
+      <SessionExpiredDialog />
     </QueryClientProvider>
   );
 }
