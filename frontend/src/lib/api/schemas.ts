@@ -251,6 +251,7 @@ export const resendResponseSchema = z.object({
   status: z.literal("QUEUED"),
 });
 export const uploadSignatureSchema = z.object({
+  kind: z.enum(["candidate_photo", "host_branding"]),
   cloudName: z.string().min(1).optional(),
   apiKey: z.string().min(1),
   timestamp: z.number().int().positive(),
@@ -262,7 +263,9 @@ export const uploadSignatureSchema = z.object({
   tags: z.string(),
   allowedFormats: z.string(),
   maxBytes: z.number().int().positive(),
-  folder: z.string().min(1).optional(),
+  constraints: z.object({
+    maxBytes: z.number().int().positive(),
+  }),
 });
 export const activityItemSchema = z.object({
   id: z.string().uuid(),

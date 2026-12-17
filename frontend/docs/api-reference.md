@@ -190,8 +190,43 @@ When a station or member limit is reached, these endpoints return HTTP 429 with
 
 - DRAFT and host-owned
 - Request: `{ kind: "candidate_photo"|"host_branding", candidateUuid?, draftSessionId }`
-- Response includes `cloudName`, `apiKey`, `timestamp`, `signature`, `publicId`, `assetFolder`, `uploadPreset`, `overwrite: 1`, `tags`, `allowedFormats`, `maxBytes: 2097152`, and `constraints: { maxBytes: 2097152 }`.
-- The browser upload must post `public_id`, `asset_folder`, `upload_preset`, `overwrite=1`, `tags=account_type,station_id`, `allowed_formats=jpg,png,webp`, `timestamp`, `api_key`, `signature`, and `file`. Signed parameters are `public_id`, `asset_folder`, `upload_preset`, `overwrite`, `tags`, `allowed_formats`, and `timestamp`; the signature excludes `file`, `cloud_name`, `resource_type`, and `api_key`.
+- Response JSON:
+
+```json
+{
+  "kind": "candidate_photo",
+  "cloudName": "string",
+  "apiKey": "string",
+  "timestamp": 1767225600,
+  "signature": "hex SHA-1 string",
+  "publicId": "dev/staging/{host_id}/{draft_session_id}/{candidate_uuid_or_logo}",
+  "assetFolder": "voting-app/dev/staging/{host_id}/{draft_session_id}/",
+  "uploadPreset": "candidate_photo_signed",
+  "overwrite": true,
+  "tags": "account_type,station_id",
+  "allowedFormats": "jpg,png,webp",
+  "maxBytes": 2097152,
+  "constraints": { "maxBytes": 2097152 }
+}
+```
+
+For branding, `kind` is `host_branding` and `uploadPreset` is
+`host_branding_signed`. `apiSecret` and `api_secret` are never returned.
+
+The browser must append these exact `FormData` strings: `public_id` =
+`publicId`, `asset_folder` = `assetFolder`, `upload_preset` = `uploadPreset`,
+`overwrite` = `"true"` when the response boolean is `true` (or `"false"` for
+false), `tags` = `tags` as one comma-delimited string, `allowed_formats` =
+`allowedFormats` as one comma-delimited string, and `timestamp` =
+`String(timestamp)`. Include `api_key`, `signature`, and `file` in the request.
+
+The signature is SHA-1 over all signed key/value pairs sorted alphabetically by
+key, rendered as `key=value` and joined with `&`, followed immediately by the
+Cloudinary API secret. For the response above, the signed keys are
+`allowed_formats`, `asset_folder`, `overwrite`, `public_id`, `tags`,
+`timestamp`, and `upload_preset`; boolean `overwrite: true` serializes as
+`overwrite=true`. `file`, `cloud_name`, `resource_type`, `api_key`, and
+`signature` are excluded from the signature string.
 
 `PUT /api/v1/host/stations/:stationId/logo`
 

@@ -3,7 +3,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import { authApi } from "@/lib/api/auth";
-import { VerifyEmailPage } from "./AuthPages";
+import {
+  ResetSuccessPage,
+  CheckEmailPage,
+  ExpiredLinkPage,
+  VerificationVerifiedPage,
+  VerificationExpiredPage,
+  VerifyEmailPage,
+} from "./AuthPages";
 
 const { replaceMock } = vi.hoisted(() => ({
   replaceMock: vi.fn(),
@@ -104,5 +111,21 @@ describe("VerifyEmailPage", () => {
     expect(replaceMock).not.toHaveBeenCalledWith(
       "/verification-link-expired",
     );
+  });
+});
+
+describe("sign-in confirmation links", () => {
+  it.each([
+    ["verified email", <VerificationVerifiedPage key="verified-email" />],
+    ["password reset", <ResetSuccessPage key="password-reset" />],
+    ["expired verification", <VerificationExpiredPage key="expired-verification" />],
+    ["expired password reset", <ExpiredLinkPage key="expired-password-reset" />],
+    ["check email", <CheckEmailPage key="check-email" />],
+  ])("opens sign in from the %s confirmation page", (_name, page) => {
+    render(page);
+
+    expect(
+      screen.getByRole("link", { name: "Back to sign in" }),
+    ).toHaveAttribute("href", "/?auth=signin");
   });
 });

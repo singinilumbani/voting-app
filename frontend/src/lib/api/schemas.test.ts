@@ -129,29 +129,61 @@ describe("invitationStatusSchema", () => {
 });
 
 describe("uploadSignatureSchema", () => {
-  it("preserves every signed Cloudinary upload parameter", () => {
-    expect(
-      uploadSignatureSchema.parse({
-        cloudName: "demo",
-        apiKey: "test-key",
-        timestamp: 100,
-        signature: "test-signature",
-        publicId: "draft/logo",
-        assetFolder: "voting-app/draft",
-        uploadPreset: "host_branding_signed",
+  const signedResponse = {
+    cloudName: "demo",
+    apiKey: "test-key",
+    timestamp: 100,
+    signature: "test-signature",
+    publicId: "draft/logo",
+    assetFolder: "voting-app/draft",
+    overwrite: true,
+    tags: "account_type,station_id",
+    allowedFormats: "jpg,png,webp",
+    maxBytes: 2 * 1024 * 1024,
+    constraints: { maxBytes: 2 * 1024 * 1024 },
+  };
+
+  it.each([
+    ["candidate_photo", "candidate_photo_signed"],
+    ["host_branding", "host_branding_signed"],
+  ] as const)(
+    "validates the documented %s signing response",
+    (kind, uploadPreset) => {
+      expect(
+        uploadSignatureSchema.parse({
+          ...signedResponse,
+          kind,
+          uploadPreset,
+        }),
+      ).toMatchObject({
+        kind,
+        uploadPreset,
         overwrite: true,
-        tags: "account_type,station_id",
-        allowedFormats: "jpg,png,webp",
-        maxBytes: 2 * 1024 * 1024,
+        constraints: { maxBytes: 2 * 1024 * 1024 },
+      });
+    },
+  );
+
+  it("rejects a response with the previous numeric overwrite shape", () => {
+    expect(() =>
+      uploadSignatureSchema.parse({
+        ...signedResponse,
+        kind: "candidate_photo",
+        uploadPreset: "candidate_photo_signed",
+        overwrite: 1,
       }),
-    ).toMatchObject({
-      publicId: "draft/logo",
-      assetFolder: "voting-app/draft",
+    ).toThrow();
+  });
+
+  it("accepts the exact documented response field types", () => {
+    const parsed = uploadSignatureSchema.parse({
+      ...signedResponse,
+      kind: "host_branding",
       uploadPreset: "host_branding_signed",
-      overwrite: true,
-      tags: "account_type,station_id",
-      allowedFormats: "jpg,png,webp",
     });
+    expect(parsed.constraints.maxBytes).toBe(parsed.maxBytes);
+    expect(parsed.overwrite).toBe(true);
+    expect(parsed.timestamp).toBe(100);
   });
 });
 

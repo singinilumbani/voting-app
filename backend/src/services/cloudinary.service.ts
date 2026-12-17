@@ -6,7 +6,7 @@ export interface CloudinarySignature {
   publicId: string;
   assetFolder: string;
   uploadPreset: 'candidate_photo_signed' | 'host_branding_signed';
-  overwrite: number;
+  overwrite: boolean;
   tags: string;
   allowedFormats: string;
   timestamp: number;
@@ -70,12 +70,12 @@ export class CloudinaryService {
     const timestamp = Math.floor(this.now().getTime() / 1000);
     const uploadPreset =
       input.kind === 'candidate_photo' ? 'candidate_photo_signed' : 'host_branding_signed';
-    const parameters: Record<string, string | number> = {
+    const parameters: Record<string, string | number | boolean> = {
       allowed_formats: 'jpg,png,webp',
       asset_folder: assetFolder,
-      overwrite: 1,
+      overwrite: true,
       public_id: publicId,
-      tags: `account_type,station_id`,
+      tags: 'account_type,station_id',
       timestamp,
       upload_preset: uploadPreset
     };
@@ -91,7 +91,7 @@ export class CloudinaryService {
       publicId,
       assetFolder,
       uploadPreset,
-      overwrite: 1,
+      overwrite: true,
       tags: 'account_type,station_id',
       allowedFormats: 'jpg,png,webp',
       timestamp,

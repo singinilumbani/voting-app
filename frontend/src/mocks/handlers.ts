@@ -1,7 +1,12 @@
 import type { RequestHandler } from "msw";
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
-import type { ActivityLog, HostDto, StationDto } from "@/lib/api/schemas";
+import {
+  uploadSignatureSchema,
+  type ActivityLog,
+  type HostDto,
+  type StationDto,
+} from "@/lib/api/schemas";
 import messages from "@/locales/en.json";
 import {
   normalizeRosterRow,
@@ -624,8 +629,9 @@ export const handlers: RequestHandler[] = [
       body.data.kind === "host_branding"
         ? `dev/staging/mock-host/mock-draft/logo`
         : `dev/staging/mock-host/mock-draft/${body.data.candidateUuid ?? "candidate"}`;
-    const assetFolder = `voting-app/${publicId.slice(0, publicId.lastIndexOf("/"))}`;
-    return HttpResponse.json({
+    const assetFolder = `voting-app/${publicId.slice(0, publicId.lastIndexOf("/"))}/`;
+    return HttpResponse.json(uploadSignatureSchema.parse({
+      kind: body.data.kind,
       cloudName: "demo",
       apiKey: "mock-api-key",
       timestamp: 1_800_000_000,
@@ -640,7 +646,8 @@ export const handlers: RequestHandler[] = [
       tags: "account_type,station_id",
       allowedFormats: "jpg,png,webp",
       maxBytes: 2 * 1024 * 1024,
-    });
+      constraints: { maxBytes: 2 * 1024 * 1024 },
+    }));
   }),
   http.put(
     "/api/v1/host/stations/:stationId/logo",

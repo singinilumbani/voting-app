@@ -13,30 +13,73 @@ function config() {
 }
 
 describe('CloudinaryService', () => {
-  it('signs candidate staging parameters and returns constraints', async () => {
+  it.each([
+    {
+      kind: 'candidate_photo' as const,
+      candidateUuid: '00000000-0000-4000-8000-000000000001',
+      expectedPreset: 'candidate_photo_signed' as const,
+      expectedPublicId: 'dev/staging/host-1/draft-1/00000000-0000-4000-8000-000000000001'
+    },
+    {
+      kind: 'host_branding' as const,
+      expectedPreset: 'host_branding_signed' as const,
+      expectedPublicId: 'dev/staging/host-1/draft-1/logo'
+    }
+  ])('returns an upload contract and matching signature for $kind', async (testCase) => {
     const service = new CloudinaryService(config(), createLogger(), fetch, () =>
       new Date('2026-01-01T00:00:00Z')
     );
     const result = await service.signUpload({
-      kind: 'candidate_photo',
+      kind: testCase.kind,
       hostId: 'host-1',
       stationId: 'station-1',
       draftSessionId: 'draft-1',
-      candidateUuid: '00000000-0000-4000-8000-000000000001'
+      ...(testCase.candidateUuid ? { candidateUuid: testCase.candidateUuid } : {})
     });
-    expect(result.publicId).toBe(
-      'dev/staging/host-1/draft-1/00000000-0000-4000-8000-000000000001'
-    );
-    expect(result.assetFolder).toBe(
-      'voting-app/dev/staging/host-1/draft-1/'
-    );
-    expect(result.uploadPreset).toBe('candidate_photo_signed');
-    expect(result.overwrite).toBe(1);
+    expect(result.publicId).toBe(testCase.expectedPublicId);
+    expect(result.assetFolder).toBe('voting-app/dev/staging/host-1/draft-1/');
+    expect(result.uploadPreset).toBe(testCase.expectedPreset);
+    expect(typeof result.overwrite).toBe('boolean');
+    expect(result.overwrite).toBe(true);
     expect(result.tags).toBe('account_type,station_id');
     expect(result.allowedFormats).toBe('jpg,png,webp');
+    expect(result.timestamp).toBe(Date.parse('2026-01-01T00:00:00Z') / 1000);
     expect(result.signature).toMatch(/^[0-9a-f]{40}$/u);
     expect(result.maxBytes).toBe(2_097_152);
     expect(result.constraints).toEqual({ maxBytes: 2_097_152 });
+
+    const signedParameters = {
+      allowed_formats: result.allowedFormats,
+      asset_folder: result.assetFolder,
+      overwrite: String(result.overwrite),
+      public_id: result.publicId,
+      tags: result.tags,
+      timestamp: String(result.timestamp),
+      upload_preset: result.uploadPreset
+    };
+    const signingString = Object.entries(signedParameters)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, value]) => `${key}=${value}`)
+      .join('&') + config().cloudinaryApiSecret;
+    const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(signingString));
+    const expectedSignature = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, '0')
+    ).join('');
+    expect(result.signature).toBe(expectedSignature);
+
+    const responseBody = JSON.parse(JSON.stringify(result)) as Record<string, unknown>;
+    expect(typeof responseBody.cloudName).toBe('string');
+    expect(responseBody.cloudName).toBe('test-cloud');
+    expect(typeof responseBody.apiKey).toBe('string');
+    expect((responseBody.apiKey as string).length).toBeGreaterThan(0);
+    expect(typeof responseBody.timestamp).toBe('number');
+    expect(typeof responseBody.signature).toBe('string');
+    expect(typeof responseBody.publicId).toBe('string');
+    expect(typeof responseBody.assetFolder).toBe('string');
+    expect(typeof responseBody.uploadPreset).toBe('string');
+    expect(typeof responseBody.overwrite).toBe('boolean');
+    expect(responseBody).not.toHaveProperty('apiSecret');
+    expect(responseBody).not.toHaveProperty('api_secret');
   });
 
   it('rejects staging public IDs owned by another host', () => {
@@ -47,21 +90,6 @@ describe('CloudinaryService', () => {
         'dev/staging/host-2/draft-1/candidate'
       )
     ).toBe(false);
-  });
-
-  it('signs the host branding staging path and preset', async () => {
-    const service = new CloudinaryService(config(), createLogger(), fetch, () =>
-      new Date('2026-01-01T00:00:00Z')
-    );
-    const result = await service.signUpload({
-      kind: 'host_branding',
-      hostId: 'host-1',
-      stationId: 'station-1',
-      draftSessionId: 'draft-1'
-    });
-    expect(result.publicId).toBe('dev/staging/host-1/draft-1/logo');
-    expect(result.uploadPreset).toBe('host_branding_signed');
-    expect(result.assetFolder).toBe('voting-app/dev/staging/host-1/draft-1/');
   });
 
   it('renames a staging asset and returns public_id', async () => {

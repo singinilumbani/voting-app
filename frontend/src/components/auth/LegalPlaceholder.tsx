@@ -14,7 +14,7 @@ export function LegalPlaceholder({
     <main className="auth-page">
       <M3Card className="auth-page-card">
         <PageHeader title={title} description={t("legal.placeholder")} />
-        <Link href="/">{t("auth.backToSignIn")}</Link>
+        <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
       </M3Card>
     </main>
   );

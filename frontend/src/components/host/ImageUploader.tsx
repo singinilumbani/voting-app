@@ -44,13 +44,49 @@ function logCloudinaryFailure(
   stage: "sign" | "network" | "cloudinary_response" | "missing_field",
   httpStatus: number | null,
   message: string,
+  sensitiveValues: readonly string[] = [],
 ): void {
   if (process.env.NODE_ENV !== "production") {
+    const safeMessage = sensitiveValues.reduce(
+      (value, secret) => (secret ? value.split(secret).join("[redacted]") : value),
+      message,
+    );
     console.error("[cloudinary-upload-failed]", {
       stage,
       httpStatus,
-      message: message.slice(0, 500),
+      message: safeMessage.slice(0, 500),
     });
+  }
+}
+
+function logSignFailure(error: unknown): void {
+  if (error instanceof z.ZodError) {
+    const diagnostics = error.issues
+      .map((issue) => `${issue.path.join(".") || "(root)"}:${issue.code}`)
+      .join(",");
+    logCloudinaryFailure(
+      "sign",
+      null,
+      `schema_validation_failed:${diagnostics}`,
+    );
+    return;
+  }
+  logCloudinaryFailure(
+    "sign",
+    error instanceof ApiError ? error.status : null,
+    error instanceof ApiError ? error.key : "sign_failed",
+  );
+}
+
+async function requestUploadSignature(
+  stationId: string,
+  input: Parameters<typeof stationsApi.signUpload>[1],
+): Promise<CloudinarySignature> {
+  try {
+    return await stationsApi.signUpload(stationId, input);
+  } catch (error) {
+    logSignFailure(error);
+    throw error;
   }
 }
 
@@ -116,6 +152,7 @@ function uploadToCloudinary(
           "cloudinary_response",
           request.status,
           message,
+          [signature.apiKey, signature.signature],
         );
         reject(new Error("station.image.uploadFailed"));
         return;
@@ -202,7 +239,7 @@ export function ImageUploader({
     blob: Blob,
     signature: CloudinarySignature,
   ): Promise<void> {
-    const maxBytes = signature.maxBytes ?? 2 * 1024 * 1024;
+    const maxBytes = signature.constraints.maxBytes;
     const resized = blob.size > maxBytes
       ? await prepareSquareImage(
           new File([blob], "candidate.jpg", { type: blob.type }),
@@ -224,12 +261,12 @@ export function ImageUploader({
     setFailure(null);
     setProgress(0);
     try {
-      const signature = await stationsApi.signUpload(stationId, {
+      const signature = await requestUploadSignature(stationId, {
         kind,
         ...(candidateUuid ? { candidateUuid } : {}),
         draftSessionId,
       });
-      const maxBytes = signature.maxBytes ?? 2 * 1024 * 1024;
+      const maxBytes = signature.constraints.maxBytes;
       const resized =
         blob.size > maxBytes
           ? await prepareSquareImage(
@@ -239,17 +276,6 @@ export function ImageUploader({
           : blob;
       await uploadPrepared(resized, signature);
     } catch (error) {
-      if (process.env.NODE_ENV !== "production") {
-        logCloudinaryFailure(
-          "sign",
-          null,
-          error instanceof ApiError
-            ? error.key
-            : error instanceof Error
-              ? "sign_failed"
-              : "sign_failed",
-        );
-      }
       setFailure(
         error instanceof ApiError
           ? error.key
@@ -271,29 +297,18 @@ export function ImageUploader({
     setPreparedBlob(null);
     onUploadStateChange(true);
     try {
-      const signature = await stationsApi.signUpload(stationId, {
+      const signature = await requestUploadSignature(stationId, {
         kind,
         ...(candidateUuid ? { candidateUuid } : {}),
         draftSessionId,
       });
-      const maxBytes = signature.maxBytes ?? 2 * 1024 * 1024;
+      const maxBytes = signature.constraints.maxBytes;
       const blob = await prepareSquareImage(file, maxBytes);
       setPreparedBlob(blob);
       setBusy(true);
       setProgress(0);
       await uploadPrepared(blob, signature);
     } catch (error) {
-      if (process.env.NODE_ENV !== "production") {
-        logCloudinaryFailure(
-          "sign",
-          null,
-          error instanceof ApiError
-            ? error.key
-            : error instanceof Error
-              ? "sign_failed"
-              : "sign_failed",
-        );
-      }
       setFailure(
         error instanceof ApiError
           ? error.key

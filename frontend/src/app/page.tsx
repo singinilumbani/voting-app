@@ -1,10 +1,16 @@
-import { LandingPage } from "@/components/auth/LandingPage";
+import { Suspense } from "react";
+import {
+  LandingPage,
+  LandingPageWithSearchParams,
+} from "@/components/auth/LandingPage";
 import { AppProviders } from "@/lib/query-provider";
 
 export default function HomePage() {
   return (
     <AppProviders>
-      <LandingPage />
+      <Suspense fallback={<LandingPage />}>
+        <LandingPageWithSearchParams />
+      </Suspense>
     </AppProviders>
   );
 }

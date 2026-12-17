@@ -83,7 +83,7 @@ export function ForgotPasswordPage() {
           {t("auth.sendResetLink")}
         </M3Button>
       </form>
-      <Link href="/">{t("auth.backToSignIn")}</Link>
+      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
     </AuthPageCard>
   );
 }
@@ -95,7 +95,7 @@ export function CheckEmailPage() {
       title={t("auth.checkEmailTitle")}
       description={t("auth.checkEmailDescription")}
     >
-      <Link href="/">{t("auth.backToSignIn")}</Link>
+      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
     </AuthPageCard>
   );
 }
@@ -193,7 +193,7 @@ export function ResetSuccessPage() {
       title={t("auth.resetSuccessTitle")}
       description={t("auth.resetSuccessDescription")}
     >
-      <Link href="/">{t("auth.backToSignIn")}</Link>
+      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
     </AuthPageCard>
   );
 }
@@ -206,7 +206,7 @@ export function ExpiredLinkPage() {
       description={t("auth.expiredLinkDescription")}
     >
       <Link href="/forgot-password">{t("auth.sendResetLink")}</Link>
-      <Link href="/">{t("auth.backToSignIn")}</Link>
+      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
     </AuthPageCard>
   );
 }
@@ -272,7 +272,7 @@ export function VerificationPendingPage() {
           ? t("auth.verificationResendCooldown", { seconds })
           : t("auth.verificationResendUnavailable")}
       </p>
-      <Link href="/">{t("auth.backToSignIn")}</Link>
+      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
     </AuthPageCard>
   );
 }
@@ -377,7 +377,7 @@ export function VerificationVerifiedPage() {
       title={t("auth.verificationTitle")}
       description={t("auth.verificationDescription")}
     >
-      <Link href="/">{t("auth.backToSignIn")}</Link>
+      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
     </AuthPageCard>
   );
 }
@@ -390,7 +390,7 @@ export function VerificationExpiredPage() {
       description={t("auth.expiredLinkDescription")}
     >
       <p>{t("auth.verificationResendUnavailable")}</p>
-      <Link href="/">{t("auth.backToSignIn")}</Link>
+      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
     </AuthPageCard>
   );
 }

@@ -2,17 +2,19 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AuthDialog } from "./AuthDialog";
 import { parsePollPublicId } from "@/lib/poll-link";
 import { useT } from "@/lib/i18n";
 import { Icon } from "@/components/ui/Icon";
 import { M3Button, M3Card, M3TextField } from "@/components/ui/primitives";
 
-export function LandingPage() {
+export function LandingPage({
+  openSignInOnLoad = false,
+}: Readonly<{ openSignInOnLoad?: boolean }>) {
   const t = useT();
   const router = useRouter();
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(openSignInOnLoad);
   const [pollValue, setPollValue] = useState("");
   const [pollError, setPollError] = useState(false);
 
@@ -105,4 +107,9 @@ export function LandingPage() {
       />
     </main>
   );
+}
+
+export function LandingPageWithSearchParams() {
+  const searchParams = useSearchParams();
+  return <LandingPage openSignInOnLoad={searchParams.get("auth") === "signin"} />;
 }
