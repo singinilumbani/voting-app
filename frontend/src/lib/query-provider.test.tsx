@@ -1,15 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionQueryKey } from "@/lib/session";
 import { AppProviders } from "./query-provider";
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const { push, startMockWorker } = vi.hoisted(() => ({
+  push: vi.fn(),
+  startMockWorker: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
 }));
+vi.mock("./mock-worker", () => ({ startMockWorker }));
 
 function TriggerSessionExpiredEvent() {
   const queryClient = useQueryClient();
@@ -29,6 +33,14 @@ function TriggerSessionExpiredEvent() {
 describe("application query provider", () => {
   beforeEach(() => {
     push.mockReset();
+    startMockWorker.mockReset();
+    vi.stubEnv("NEXT_PUBLIC_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_API_MODE", "proxy");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_MOCKS", "false");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("renders the session-expired dialog inside its query client", async () => {
@@ -39,5 +51,32 @@ describe("application query provider", () => {
     );
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("does not start MSW when mocks are disabled", async () => {
+    render(<AppProviders><div /></AppProviders>);
+
+    await waitFor(() => {
+      expect(startMockWorker).not.toHaveBeenCalled();
+    });
+  });
+
+  it("does not start MSW in proxy mode, even if the enable flag is set", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_MOCKS", "true");
+    render(<AppProviders><div /></AppProviders>);
+
+    await waitFor(() => {
+      expect(startMockWorker).not.toHaveBeenCalled();
+    });
+  });
+
+  it("starts MSW only in explicit mock mode", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_MODE", "mock");
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_MOCKS", "true");
+    render(<AppProviders><div /></AppProviders>);
+
+    await waitFor(() => {
+      expect(startMockWorker).toHaveBeenCalledOnce();
+    });
   });
 });

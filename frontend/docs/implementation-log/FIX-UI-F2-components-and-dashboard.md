@@ -1,0 +1,27 @@
+# FIX-UI-F2 — Component showcase and dashboard polish
+
+- Date: 2026-12-17
+- Goal: Fix the duplicate default Snackbar, clipped ShareLink layout, inert showcase filter chip, and undersized/mismatched dashboard empty-state icon.
+- Files changed:
+  - `src/components/ui/ComponentShowcase.tsx`
+  - `src/components/ui/ComponentShowcase.test.tsx`
+  - `src/components/ui/components.test.tsx`
+  - `src/components/ui/primitives.tsx`
+  - `src/components/host/StationDashboard.tsx`
+  - `src/components/host/StationDashboard.test.tsx`
+  - `src/styles/globals.css`
+  - `docs/implementation-log/FIX-UI-F2-components-and-dashboard.md`
+- Implementation:
+  - Removed the extra static Snackbar from the showcase; the provider starts closed and replaces its single active message.
+  - Connected the filter chip demo to React state.
+  - Constrained the ShareLink field with full-width/min-width flex rules.
+  - Added an EmptyState class hook and styled the dashboard icon as a 4.5rem, 60%-opacity Alabaster Grey outlined Material Symbol.
+- Commands run:
+  - `pnpm exec vitest run src/components/ui/components.test.tsx src/components/ui/ComponentShowcase.test.tsx src/components/host/StationDashboard.test.tsx`
+  - `pnpm typecheck`
+  - `pnpm lint`
+  - `pnpm test`
+  - `pnpm check:tokens`
+  - `pnpm check:i18n`
+  - `pnpm build`
+- Test results: Focused UI tests passed (3 files, 28 tests); full suite passed (49 files, 199 tests); typecheck, lint, token check, i18n check, and production build passed. An initial typecheck/build attempt identified a regex flag unsupported by the project's TypeScript target; the test regex was made target-compatible and both checks then passed. Vitest emitted non-failing jsdom canvas and environment performance notices.

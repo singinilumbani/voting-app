@@ -4,7 +4,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_ENV: z
     .enum(["development", "test", "staging", "production"])
     .default("development"),
-  NEXT_PUBLIC_API_MODE: z.enum(["proxy", "direct"]).default("proxy"),
+  NEXT_PUBLIC_API_MODE: z.enum(["proxy", "direct", "mock"]).default("proxy"),
   NEXT_PUBLIC_API_URL: z.string().url().optional(),
   NEXT_PUBLIC_APP_URL: z.string().url().optional(),
   NEXT_PUBLIC_ENABLE_MOCKS: z.enum(["true", "false"]).default("false"),

@@ -1,13 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePublicStation } from "@/components/voter/PublicStationContext";
 import { readResultsAccessToken } from "@/lib/voter/ballot-storage";
 import { M3Banner, M3Card } from "@/components/ui/primitives";
+import { RouteLoadingFallback } from "@/components/ui/RouteLoadingFallback";
 import { useT } from "@/lib/i18n";
+import messages from "@/locales/en.json";
 
 export default function VotingSuccessPage({
+  params,
+}: Readonly<{ params: Promise<{ publicId: string }> }>) {
+  return (
+    <Suspense
+      fallback={
+        <RouteLoadingFallback
+          className="voter-page"
+          label={messages.voter.vote.loading}
+        />
+      }
+    >
+      <VotingSuccessPageContent params={params} />
+    </Suspense>
+  );
+}
+
+function VotingSuccessPageContent({
   params,
 }: Readonly<{ params: Promise<{ publicId: string }> }>) {
   const t = useT();
@@ -21,15 +40,12 @@ export default function VotingSuccessPage({
     void params.then((value) => {
       if (!active) return;
       setPublicId(value.publicId);
-      window.setTimeout(() => {
-        if (active) setAccessToken(readResultsAccessToken(value.publicId));
-      }, 0);
+      setAccessToken(readResultsAccessToken(value.publicId));
     });
     return () => {
       active = false;
     };
   }, [params]);
-
 
   useEffect(() => {
     if (station?.resultsVisibility === "IMMEDIATE" && accessToken) {

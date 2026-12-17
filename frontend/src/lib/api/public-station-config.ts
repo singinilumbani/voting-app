@@ -45,7 +45,15 @@ export const publicStationConfigApi = {
   async getServer(publicId: string) {
     const id = z.string().min(1).parse(publicId);
     const env = getServerEnv();
-    if (env.MOCK_PUBLIC_CONFIG === "1") {
+    const browserMocksEnabled =
+      env.NEXT_PUBLIC_API_MODE === "mock" &&
+      env.NEXT_PUBLIC_ENABLE_MOCKS === "true" &&
+      (env.NEXT_PUBLIC_ENV === "development" ||
+        env.NEXT_PUBLIC_ENV === "test");
+    if (
+      env.MOCK_PUBLIC_CONFIG === "1" ||
+      browserMocksEnabled
+    ) {
       if (env.NEXT_PUBLIC_ENV === "production") {
         throw new Error("MOCK_PUBLIC_CONFIG is forbidden in production.");
       }

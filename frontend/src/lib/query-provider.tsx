@@ -23,7 +23,11 @@ export function AppProviders({ children }: Readonly<{ children: ReactNode }>) {
       }),
   );
   const env = getPublicEnv();
-  const mocksEnabled = env.NEXT_PUBLIC_ENABLE_MOCKS === "true";
+  const mocksEnabled =
+    env.NEXT_PUBLIC_API_MODE === "mock" &&
+    env.NEXT_PUBLIC_ENABLE_MOCKS === "true" &&
+    (env.NEXT_PUBLIC_ENV === "development" ||
+      env.NEXT_PUBLIC_ENV === "test");
   const [mockState, setMockState] = useState<"starting" | "ready" | "failed">(
     mocksEnabled ? "starting" : "ready",
   );

@@ -290,6 +290,7 @@ export function StationDashboard({ host }: StationDashboardProps) {
       ) : items.length === 0 && filter === "All" && search.length === 0 ? (
         <M3Card>
           <EmptyState
+            className="host-empty-state"
             title={t("host.emptyTitle")}
             description={t("host.emptyDescription")}
             icon={<Icon name="how_to_vote" />}

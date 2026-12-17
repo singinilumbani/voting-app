@@ -584,10 +584,18 @@ button {
 
 .ui-copy-link {
   align-items: flex-start;
+  width: 100%;
+  min-width: 0;
 }
 
 .ui-copy-link .ui-field {
-  flex: 1;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.ui-copy-link .ui-field__input {
+  width: 100%;
+  min-width: 0;
 }
 
 .ui-empty-state {
@@ -830,9 +838,10 @@ button {
   text-align: center;
 }
 
-.host-empty-state .material-symbols-rounded {
+.host-empty-state .material-symbols-outlined {
   color: var(--color-alabaster);
-  font-size: 3rem;
+  font-size: 4.5rem;
+  opacity: 0.6;
 }
 
 .host-empty-state p {
@@ -1010,9 +1019,9 @@ button {
   gap: 1rem;
 }
 
-.station-dashboard .ui-empty-state .material-symbols-rounded {
+.station-dashboard .ui-empty-state .material-symbols-outlined {
   color: var(--color-alabaster);
-  font-size: 3rem;
+  font-size: 4.5rem;
   opacity: 0.6;
 }
 

@@ -124,6 +124,10 @@ API_PROXY_SECRET=
 # NEXT_PUBLIC_API_MODE=direct
 # NEXT_PUBLIC_API_URL=http://localhost:8787
 
+# Or use browser mocks (exclusive with proxy/direct API mode)
+# NEXT_PUBLIC_API_MODE=mock
+# NEXT_PUBLIC_ENABLE_MOCKS=true
+
 # Set true to use the built-in MSW browser handlers during development
 NEXT_PUBLIC_ENABLE_MOCKS=false
 NEXT_PUBLIC_ENV=development
@@ -142,12 +146,12 @@ by the backend's credentialed CORS allowlist.
 
 ## API mocks
 
-Set `NEXT_PUBLIC_ENABLE_MOCKS=true` in `.env.local` and restart `pnpm dev` to
-start the MSW browser worker. The worker serves host auth and public station
-configuration examples without requiring the backend. Set it to `false` (or
-remove it) to use the configured proxy/direct API. Unhandled requests bypass
-MSW, allowing both mocked and real requests to coexist. Vitest uses the same
-handlers through the Node MSW server.
+Set both `NEXT_PUBLIC_API_MODE=mock` and `NEXT_PUBLIC_ENABLE_MOCKS=true` in
+`.env.local`, then restart `pnpm dev` to start the MSW browser worker. Mock mode
+is restricted to development/test and is mutually exclusive with proxy/direct
+API mode. It serves host auth and public station examples without requiring the backend.
+Set the mode to `proxy` or `direct` and disable mocks to use the configured API.
+Vitest uses the same handlers through the Node MSW server.
 
 ## Running against the backend
 

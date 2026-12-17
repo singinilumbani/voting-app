@@ -1,0 +1,45 @@
+# FIX-UI-F3 — Routing, Suspense, and app assets
+
+- Date: 2026-12-17
+- Goal: Return a true HTTP 404 for unknown stations, put URL-data consumers behind Suspense, add a favicon, and make MSW startup explicit and idempotent.
+- Files changed:
+  - `src/app/s/[publicId]/layout.tsx`
+  - `src/app/s/[publicId]/layout.test.tsx`
+  - `src/app/s/[publicId]/page.tsx`
+  - `src/app/s/[publicId]/ballot/page.tsx`
+  - `src/app/s/[publicId]/vote/page.tsx`
+  - `src/app/s/[publicId]/success/page.tsx`
+  - `src/app/s/[publicId]/results/page.tsx`
+  - `src/app/host/stations/new/page.tsx`
+  - `src/app/reset-password/page.tsx`
+  - `src/app/verify-email/page.tsx`
+  - `src/app/loading.tsx` (removed to avoid streaming before public-station lookup)
+  - `src/app/icon.svg`
+  - `src/components/ui/RouteLoadingFallback.tsx`
+  - `src/lib/env.ts`
+  - `src/lib/query-provider.tsx`
+  - `src/lib/query-provider.test.tsx`
+  - `src/lib/mock-worker.ts`
+  - `src/lib/mock-worker.test.ts`
+  - `src/lib/api/server.ts`
+  - `src/lib/api/public-station-config.ts`
+  - `src/lib/api/public-station-config.test.ts`
+  - `docs/DEVELOPMENT.md`
+  - `docs/DEPLOYMENT.md`
+  - `docs/implementation-log/FIX-UI-F3-routing-suspense-assets.md`
+- Implementation:
+  - The public station layout now calls `notFound()` only for a 404 `ApiError` and rethrows unrelated errors. A local HTTP request against a temporary 404 API stub returned HTTP 404 and rendered the not-found UI.
+  - Added a shared Material Design loading fallback and Suspense boundaries around URL-data consumers, including the reset-password and verify-email routes uncovered by the production build.
+  - Added `src/app/icon.svg`.
+  - MSW starts only in explicit mock mode in development/test; a window-level promise singleton prevents duplicate startup across HMR.
+  - Updated local-development and deployment guidance for mock mode.
+- Commands run:
+  - `pnpm typecheck`
+  - `pnpm lint`
+  - `pnpm test`
+  - `pnpm check:tokens`
+  - `pnpm check:i18n`
+  - `pnpm build`
+  - `git diff --check`
+  - Local HTTP check: `GET /s/does-not-exist-123` against a temporary local 404 API stub
+- Test results: All required checks passed. Vitest passed (51 files, 206 tests); token check passed; i18n check passed (605 keys); production build generated all routes successfully. The local HTTP check returned status 404 and confirmed the not-found UI was rendered. Vitest emitted non-failing jsdom canvas and environment performance notices.

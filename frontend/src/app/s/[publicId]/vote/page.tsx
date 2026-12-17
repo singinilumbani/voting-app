@@ -1,14 +1,33 @@
 "use client";
 
-import { use } from "react";
+import { Suspense, use } from "react";
 import { usePublicStation } from "@/components/voter/PublicStationContext";
 import { OpenModeBallot } from "@/components/voter/OpenModeBallot";
 import { RestrictedSignIn } from "@/components/voter/RestrictedSignIn";
 import { VoterStatusCard } from "@/components/voter/VoterStatusCard";
 import { M3Card, SkeletonLoader } from "@/components/ui/primitives";
+import { RouteLoadingFallback } from "@/components/ui/RouteLoadingFallback";
 import { useT } from "@/lib/i18n";
+import messages from "@/locales/en.json";
 
 export default function PublicVotePage({
+  params,
+}: Readonly<{ params: Promise<{ publicId: string }> }>) {
+  return (
+    <Suspense
+      fallback={
+        <RouteLoadingFallback
+          className="voter-page"
+          label={messages.voter.vote.loading}
+        />
+      }
+    >
+      <PublicVotePageContent params={params} />
+    </Suspense>
+  );
+}
+
+function PublicVotePageContent({
   params,
 }: Readonly<{ params: Promise<{ publicId: string }> }>) {
   const t = useT();

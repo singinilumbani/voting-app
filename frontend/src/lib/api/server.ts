@@ -9,6 +9,9 @@ import type { z } from "zod";
 
 function getServerApiBaseUrl(): string {
   const env = getServerEnv();
+  if (env.NEXT_PUBLIC_API_MODE === "mock") {
+    throw new Error("Server API requests are unavailable in mock mode.");
+  }
   const baseUrl =
     env.NEXT_PUBLIC_API_MODE === "proxy"
       ? env.API_PROXY_TARGET

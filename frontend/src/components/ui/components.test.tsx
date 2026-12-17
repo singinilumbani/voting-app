@@ -31,7 +31,6 @@ import {
   FormDialog,
   M3ModalDialog,
   NoticeDialog,
-  Snackbar,
   SnackbarProvider,
   TypedConfirmDialog,
   useSnackbar,
@@ -323,6 +322,7 @@ describe("PageHeader and AuthCard", () => {
 
 describe("CopyLinkField", () => {
   it("copies its value and exposes the copied state", async () => {
+    const url = "https://example.test/a-long-public-polling-station-url";
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -331,14 +331,15 @@ describe("CopyLinkField", () => {
     render(
       <CopyLinkField
         label="Share link"
-        value="https://example.test"
+        value={url}
         copyLabel="Copy"
         copiedLabel="Copied"
         copyErrorLabel="Copy failed"
       />,
     );
+    expect(screen.getByRole("textbox", { name: "Share link" })).toHaveValue(url);
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
-    expect(writeText).toHaveBeenCalledWith("https://example.test");
+    expect(writeText).toHaveBeenCalledWith(url);
     expect(
       await screen.findByRole("button", { name: "Copied" }),
     ).toBeInTheDocument();
@@ -360,6 +361,15 @@ describe("CopyLinkField", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Copy failed");
+  });
+
+  it("keeps the share-link field constrained to a full-width flexible layout", async () => {
+    const stylesheet = await readFile(
+      resolve(process.cwd(), "src/styles/globals.css"),
+      "utf8",
+    );
+    expect(stylesheet).toMatch(/\.ui-copy-link\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0;/);
+    expect(stylesheet).toMatch(/\.ui-copy-link \.ui-field\s*\{[^}]*min-width:\s*0;/);
   });
 });
 
@@ -483,22 +493,24 @@ describe("Snackbar and SnackbarProvider", () => {
   it("renders a snackbar and announces provider messages", () => {
     function Trigger() {
       const { show } = useSnackbar();
-      return <button onClick={() => show("Saved")}>Show message</button>;
+      return (
+        <>
+          <button onClick={() => show("Saved")}>Show message</button>
+          <button onClick={() => show("Updated")}>Replace message</button>
+        </>
+      );
     }
     render(
-      <>
-        <Snackbar message="Standalone message" />
-        <SnackbarProvider>
-          <Trigger />
-        </SnackbarProvider>
-      </>,
+      <SnackbarProvider>
+        <Trigger />
+      </SnackbarProvider>,
     );
-    expect(screen.getByText("Standalone message")).toHaveAttribute(
-      "role",
-      "status",
-    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show message" }));
-    expect(screen.getAllByRole("status").at(-1)).toHaveTextContent("Saved");
+    expect(screen.getByRole("status")).toHaveTextContent("Saved");
+    fireEvent.click(screen.getByRole("button", { name: "Replace message" }));
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(screen.getByRole("status")).toHaveTextContent("Updated");
   });
 });
 

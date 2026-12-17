@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
@@ -83,6 +85,29 @@ afterEach(() => {
 });
 
 describe("station dashboard", () => {
+  it("styles the empty-state voting icon as a large low-opacity outlined symbol", async () => {
+    vi.spyOn(stationsApi, "list").mockResolvedValue({ stations: [] });
+    renderDashboard();
+
+    expect(await screen.findByRole("heading", { name: "No voting sessions yet" }))
+      .toBeInTheDocument();
+    expect(screen.getByText("how_to_vote")).toHaveClass("material-symbols-outlined");
+    expect(screen.getByText("how_to_vote").parentElement).toHaveClass(
+      "host-empty-state",
+    );
+
+    const stylesheet = await readFile(
+      resolve(process.cwd(), "src/styles/globals.css"),
+      "utf8",
+    );
+    const iconRule = stylesheet.match(
+      /\.station-dashboard \.ui-empty-state \.material-symbols-outlined\s*\{([^}]+)\}/,
+    )?.[1];
+    expect(iconRule).toContain("color: var(--color-alabaster)");
+    expect(iconRule).toContain("font-size: 4.5rem");
+    expect(iconRule).toContain("opacity: 0.6");
+  });
+
   it("filters by v4 station status and sends search text to the stations API", async () => {
     const list = vi
       .spyOn(stationsApi, "list")

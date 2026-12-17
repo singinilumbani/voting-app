@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useMemo, useState } from "react";
+import { Suspense, use, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePublicStation } from "@/components/voter/PublicStationContext";
 import { votingApi } from "@/lib/api/voting";
@@ -12,8 +12,10 @@ import {
   SkeletonLoader,
   StatusBadge,
 } from "@/components/ui/primitives";
+import { RouteLoadingFallback } from "@/components/ui/RouteLoadingFallback";
 import { useT } from "@/lib/i18n";
 import { AbstainLeaderboardRow } from "@/components/ui/AbstainLeaderboardRow";
+import messages from "@/locales/en.json";
 
 type ResultCategory = Awaited<ReturnType<typeof votingApi.results>>[number];
 
@@ -89,6 +91,23 @@ export function ResultsCategory({
 }
 
 export default function PublicResultsPage({
+  params,
+}: Readonly<{ params: Promise<{ publicId: string }> }>) {
+  return (
+    <Suspense
+      fallback={
+        <RouteLoadingFallback
+          className="voter-results"
+          label={messages.voter.results.loading}
+        />
+      }
+    >
+      <PublicResultsPageContent params={params} />
+    </Suspense>
+  );
+}
+
+function PublicResultsPageContent({
   params,
 }: Readonly<{ params: Promise<{ publicId: string }> }>) {
   const t = useT();

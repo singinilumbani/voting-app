@@ -21,7 +21,7 @@ Add these in **Project Settings > Environment Variables**:
 | --- | --- | --- | --- | --- | --- |
 | `NEXT_PUBLIC_ENV` | Public environment label | `development` | `staging` | `production` | No |
 | `NEXT_PUBLIC_APP_URL` | Public frontend origin | `http://localhost:3000` | Beta frontend origin | Official frontend origin | No |
-| `NEXT_PUBLIC_API_MODE` | Proxy or direct backend mode | `proxy` | `proxy` | `proxy` | No |
+| `NEXT_PUBLIC_API_MODE` | Proxy, direct, or local mock mode | `proxy` (or `mock` locally) | `proxy` | `proxy` | No |
 | `NEXT_PUBLIC_API_URL` | Direct backend origin | `http://localhost:8787` or unset | Unset in proxy mode | Unset in proxy mode | No |
 | `API_PROXY_TARGET` | Worker origin for server rewrites | `http://localhost:8787` | Beta Worker URL | Official Worker URL | No |
 | `API_PROXY_SECRET` | Server-to-Worker shared secret | Optional local value | Recommended beta value | Recommended official value | Yes |

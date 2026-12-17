@@ -429,6 +429,7 @@ export type EmptyStateProps = Readonly<{
   description: string;
   icon?: ReactNode;
   action?: ReactNode;
+  className?: string;
 }>;
 
 export function EmptyState({
@@ -436,9 +437,10 @@ export function EmptyState({
   description,
   icon,
   action,
+  className = "",
 }: EmptyStateProps) {
   return (
-    <section className="ui-empty-state">
+    <section className={`ui-empty-state ${className}`.trim()}>
       {icon}
       <h2>{title}</h2>
       <p>{description}</p>

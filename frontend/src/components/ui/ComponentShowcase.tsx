@@ -29,7 +29,6 @@ import {
   NoticeDialog,
   BottomSheet,
   TypedConfirmDialog,
-  Snackbar,
   SnackbarProvider,
   useSnackbar,
 } from "./dialogs";
@@ -44,13 +43,13 @@ function SnackbarExample() {
       <M3Button onClick={() => snackbar.show(copy.feedback.snackbar)}>
         {copy.feedback.showSnackbar}
       </M3Button>
-      <Snackbar message={copy.feedback.snackbar} />
     </>
   );
 }
 
 function ComponentShowcaseContent() {
   const [dialog, setDialog] = useState<string | null>(null);
+  const [filterSelected, setFilterSelected] = useState(true);
 
   return (
     <main className="component-sheet">
@@ -233,8 +232,8 @@ function ComponentShowcaseContent() {
             </StatusBadge>
           </div>
           <Chip
-            selected
-            onClick={() => undefined}
+            selected={filterSelected}
+            onClick={() => setFilterSelected((selected) => !selected)}
             onRemove={() => undefined}
             removeLabel={copy.feedback.chipRemove}
           >
