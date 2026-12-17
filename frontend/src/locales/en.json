@@ -379,9 +379,11 @@
     "exportCsv": "Download CSV",
     "waitingForVoting": "Waiting for voting to open",
     "finalResults": "Final results",
+    "publicPollNotice": "Open poll: results are not verified",
     "noSnapshot": "Analytics are not available right now.",
     "turnoutTitle": "Turnout",
     "turnoutFraction": "{ballots} ballots from {roster} roster members",
+    "possibleDuplicatesTitle": "Possible duplicates",
     "ballotsTitle": "Ballots cast",
     "ballotsCastLabel": "Ballots cast",
     "possibleDuplicates": {

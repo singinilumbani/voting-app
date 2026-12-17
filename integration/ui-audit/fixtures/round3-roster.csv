@@ -1,0 +1,5 @@
+First Name,Last Name,Email Address
+Audit,Member,audit-roster-2@example.test
+Audit,Invalid,not-an-email
+Audit,Duplicate,audit-roster-1@example.test
+=SUM(1,1),Formula,audit-roster-3@example.test

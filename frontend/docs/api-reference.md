@@ -203,8 +203,69 @@ Cast-vote rows contain no voter/device reference or timestamp and no ballot-grou
 | `GET` | `/api/v1/host/stations/:stationId/analytics/audit` | Host session; query `limit=500` max 500, `before=<ISO voted_at cursor>` | Station-wide check-in page |
 | `GET` | `/api/v1/host/stations/:stationId/analytics/export.csv` | Host session |
 
-Restricted turnout is ballots submitted divided by roster size. Restricted snapshots include `rosterSize`, `turnoutPercent`, and `invitationCounts: { sent, queued, failed, notSent }`.
-Public Poll counters remain unchanged. Audit reads only `has_voted` and `voted_at`; it never joins cast votes.
+### Analytics snapshot
+
+`GET /api/v1/host/stations/:stationId/analytics/snapshot` returns the following JSON shape:
+
+| Field | Restricted (`CLOSED_VOTE`) | Open (`PUBLIC_POLL`) |
+| --- | --- | --- |
+| `stationId` | `string` | `string` |
+| `stationName` | `string` | `string` |
+| `stationMode` | `"CLOSED_VOTE"` | `"PUBLIC_POLL"` |
+| `status` | `"DRAFT" \| "OPEN" \| "CLOSED" \| "ARCHIVED" \| "CANCELLED"` | Same |
+| `state` | `"WAITING" \| "LIVE" \| "FINAL"` | `"WAITING" \| "LIVE" \| "FINAL"` |
+| `ballotsCast` | `number` | `number` |
+| `rosterSize` | `number`, including `0` for an empty roster | `null` |
+| `turnoutPercent` | `number`, including `0` when the roster or ballots cast is zero | `null` |
+| `invitationCounts` | `{ sent: number, queued: number, failed: number, notSent: number }` | `null` |
+| `possibleDuplicates` | `number`, currently `0` | `number` |
+| `timeRemainingSeconds` | `number` or `null`; `0` or a positive number for an active station, `null` when no vote end is set | `number` or `null`; `0` or a positive number for an active station, `null` when no vote end is set |
+| `categories` | `AnalyticsCategory[]` | `AnalyticsCategory[]` |
+| `abstentions` | `number` | `number` |
+| `lastUpdated` | ISO-8601 `string` | ISO-8601 `string` |
+
+Each `AnalyticsCategory` contains:
+
+```ts
+{
+  categoryId: string;
+  title: string;
+  abstainCount: number;
+  abstainPercent: number;
+  abstentions: number;
+  candidates: Array<{
+    candidateId: string;
+    name: string;
+    publicId: string | null;
+    count: number;
+    percentage: number;
+    isLeader: boolean;
+    isTie: boolean;
+  }>;
+}
+```
+
+Restricted turnout is ballots submitted divided by roster size. When the roster is empty, `turnoutPercent` is `0`; invitation counts are always numeric for the Restricted mode.
+
+Open/Public Poll snapshots keep `rosterSize`, `turnoutPercent`, and `invitationCounts` as `null`; they report numeric `ballotsCast` and `possibleDuplicates`. The frontend must preserve these nullable fields in Restricted/Open response schemas.
+
+### Analytics audit and export
+
+The audit endpoint returns:
+
+```json
+{
+  "events": [
+    { "voterId": "string", "checkedInAt": "ISO-8601 string" }
+  ],
+  "limit": 500,
+  "nextBefore": "ISO-8601 string or null"
+}
+```
+
+`limit` defaults to `500` and is capped at `500`. `before` is an optional ISO-8601 cursor. The response is station-wide: Restricted check-ins use roster member rows, and Open stations do not expose category-grouped check-ins. The audit implementation reads only `registered_voters.has_voted` and `registered_voters.voted_at`; it never reads or joins `cast_votes`.
+
+`export.csv` remains a CSV document containing category, candidate, vote count, percentage and leader/tie columns; abstain rows are included and do not expose voter choices or identity.
 
 Host analytics and public results use the same leader/tie helper. A candidate is `isLeader` when its count is highest; `isTie` is true when two or more candidates share the highest count above zero.
 

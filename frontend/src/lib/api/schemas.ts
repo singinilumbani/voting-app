@@ -92,7 +92,8 @@ export const analyticsSnapshotSchema = z
     status: z.string(),
     state: z.enum(["WAITING", "LIVE", "FINAL"]),
     ballotsCast: z.number().int().nonnegative(),
-    rosterSize: z.number().int().nonnegative().optional(),
+    rosterSize: z.number().int().nonnegative().nullable(),
+    turnoutPercent: z.number().nullable().optional(),
     invitationCounts: z
       .object({
         sent: z.number().int().nonnegative(),
@@ -100,7 +101,7 @@ export const analyticsSnapshotSchema = z
         failed: z.number().int().nonnegative(),
         notSent: z.number().int().nonnegative(),
       })
-      .optional(),
+      .nullable(),
     possibleDuplicates: z.number().int().nonnegative(),
     timeRemainingSeconds: z.number().int().nonnegative().nullable(),
     categories: z.array(
@@ -111,7 +112,7 @@ export const analyticsSnapshotSchema = z
           z.object({
             candidateId: z.string(),
             name: z.string(),
-            imageUrl: z.string().url().nullable(),
+            publicId: z.string().nullable(),
             count: z.number().int().nonnegative(),
             percentage: z.number().nonnegative().max(100),
             isLeader: z.boolean(),
@@ -124,14 +125,13 @@ export const analyticsSnapshotSchema = z
       }),
     ),
     abstentions: z.number().int().nonnegative(),
-    lastUpdated: z.string().datetime(),
+    lastUpdated: z.string().datetime({ offset: true }),
   })
   .passthrough()
   .refine(
     (snapshot) =>
       snapshot.stationMode !== "CLOSED_VOTE" ||
-      (snapshot.rosterSize !== undefined &&
-        snapshot.invitationCounts !== undefined),
+      (snapshot.rosterSize !== null && snapshot.invitationCounts !== null),
     "Restricted analytics require roster and invitation counts.",
   );
 

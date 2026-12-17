@@ -5,6 +5,8 @@
 | Station Detail | CHECKED | CHECKED | Detail route, heading set, images, and horizontal overflow. |
 | Roster | CHECKED | CHECKED | Search input, status chips, and lock controls inspected. |
 | Live Analytics | CHECKED | CHECKED | KPI/card text, bars, freshness, audit, and CSV/export indicators inspected. |
+| Restricted Roster DRAFT | CHECKED | CHECKED | Individual member, CSV validation, formula-injection row, search/filter, edit/delete, and dispatch UI inspected. |
+| Restricted Roster OPEN locked | CHECKED | CHECKED | OPEN badge, lock explanation, disabled management controls, and HTTP 403 roster write confirmed. |
 
 ## Desktop evidence
 
@@ -26,4 +28,20 @@ The machine-readable result is in [integration/ui-audit/.tmp/07-verification-res
 
 - **Desktop/Mobile Detail:** PASS for rendering with no horizontal overflow and no broken images. The active station showed the Overview, Candidates, Analytics, and Settings tabs, plus station phases and quick statistics.
 - **Desktop/Mobile Roster:** BLOCKED for an Open station. The saved station is Open mode, so no Roster tab data, search field, status chips, or lock controls are applicable.
-- **Desktop/Mobile Live Analytics:** REMAINING. The Live analytics route renders, but the snapshot reports “Offline” and “An unexpected error occurred. Analytics are not available right now.” No KPI cards or category leaderboard bars rendered, so freshness, audit-drawer content, and populated CSV export could not be verified in this run.
+- **Desktop/Mobile Live Analytics Round 2:** VERIFIED FIXED. Open and Restricted snapshots render in “Live Connected” state with no unexpected-error banner. Open mode showed Ballots Cast, countdown, leaderboards, and no null/NaN turnout text. Restricted mode showed turnout gauge and invitation progress. Audit and CSV controls rendered; snapshot/audit requests returned HTTP 200.
+- **Restricted Roster DRAFT:** PASS for visible controls and translated validation. The formula-injection fixture exposed `=SUM(1,1)` still visible in the validation row; this remains an open sanitization defect.
+- **Restricted Roster OPEN:** PASS. Desktop and Mobile showed the lock explanation and OPEN badge. Direct roster write returned HTTP 403 with `errors.roster.locked`.
+
+## Round 2 Verification
+
+| Area | Desktop | Mobile | Result |
+|---|---|---|---|
+| Live Analytics Open | CHECKED | CHECKED | Snapshot/audit/export HTTP 200 verification captured. |
+| Live Analytics Restricted | CHECKED | CHECKED | Snapshot/audit/export HTTP 200 verification captured. |
+| P1-4 empty state | SKIPPED | SKIPPED | Fresh verified host email not provided. |
+| Multi-category ballot | CHECKED | CHECKED | Two categories tested against the ballot submit gate. |
+| Standalone immediate results | CHECKED | CHECKED | Results route tested for leader/tie and counts. |
+| Cloudinary photo / blur | SKIPPED | SKIPPED | Preset/live upload outcome requires Cloudinary console setup; fixture generated. |
+| Regression spot check | CHECKED | CHECKED | Favicon, MSW, Suspense, i18n, and not-found route captured. |
+
+Machine-readable evidence: [.tmp/09-verify-round2.json](./.tmp/09-verify-round2.json)

@@ -293,6 +293,8 @@ export const handlers: RequestHandler[] = [
         station.mode === "CLOSED_VOTE"
           ? {
               rosterSize: roster.length,
+              turnoutPercent:
+                roster.length > 0 ? (ballotsCast / roster.length) * 100 : 0,
               invitationCounts: {
                 sent: roster.filter((member) => member.dispatchStatus === "SENT")
                   .length,
@@ -307,7 +309,11 @@ export const handlers: RequestHandler[] = [
                 ).length,
               },
             }
-          : {};
+          : {
+              rosterSize: null,
+              turnoutPercent: null,
+              invitationCounts: null,
+            };
       return HttpResponse.json({
         stationId,
         stationName: station.name,
@@ -332,12 +338,14 @@ export const handlers: RequestHandler[] = [
           candidates: (category.candidates ?? []).map((candidate) => ({
             candidateId: candidate.id,
             name: candidate.name,
-            imageUrl: candidate.imageUrl ?? candidate.picture ?? null,
+            publicId: candidate.cloudinaryPublicId ?? null,
             count: 0,
             percentage: 0,
             isLeader: false,
             isTie: false,
           })),
+          abstainCount: 0,
+          abstainPercent: 0,
           abstentions: 0,
         })),
         abstentions: 0,

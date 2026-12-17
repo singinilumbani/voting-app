@@ -42,7 +42,7 @@ const sampleSnapshot: AnalyticsSnapshot = {
         {
           candidateId: "candidate-a",
           name: "Candidate A",
-          imageUrl: null,
+          publicId: null,
           count: 286,
           percentage: 68,
           isLeader: true,
@@ -51,7 +51,7 @@ const sampleSnapshot: AnalyticsSnapshot = {
         {
           candidateId: "candidate-b",
           name: "Candidate B",
-          imageUrl: null,
+          publicId: null,
           count: 135,
           percentage: 32,
           isLeader: false,
@@ -166,16 +166,50 @@ describe("station analytics", () => {
     renderAnalytics({
       ...sampleSnapshot,
       stationMode: "PUBLIC_POLL",
-      rosterSize: undefined,
-      invitationCounts: undefined,
+      rosterSize: null,
+      turnoutPercent: null,
+      invitationCounts: null,
       possibleDuplicates: 3,
     });
 
-    expect(await screen.findByText("3 possible duplicates")).toBeVisible();
+    expect(await screen.findByText("Open poll: results are not verified")).toBeVisible();
+    expect(screen.getByText("3 possible duplicates")).toBeVisible();
     expect(screen.getAllByText("421").length).toBeGreaterThan(0);
     expect(
       screen.queryByRole("progressbar", { name: "Turnout" }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText("Invitation progress")).not.toBeInTheDocument();
+  });
+
+  it("renders a nullable Open snapshot without roster values or fallback errors", async () => {
+    renderAnalytics({
+      ...sampleSnapshot,
+      stationMode: "PUBLIC_POLL",
+      rosterSize: null,
+      turnoutPercent: null,
+      invitationCounts: null,
+      timeRemainingSeconds: 220,
+    });
+
+    expect(await screen.findByText("Open poll: results are not verified")).toBeVisible();
+    expect(screen.getByText("421")).toBeVisible();
+    expect(screen.getByText(/\d+h \d+m \d+s remaining/)).toBeVisible();
+    expect(screen.getByText("Candidate A")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export reports" })).toBeVisible();
+    expect(screen.queryByText("Invitation progress")).not.toBeInTheDocument();
+    expect(screen.queryByText("An unexpected error occurred.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/null|NaN/i)).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "View station-wide check-in activity",
+      }),
+    );
+    expect(
+      await screen.findByRole("region", {
+        name: "Station-wide check-in activity",
+      }),
+    ).toBeVisible();
   });
 
   it("shows API-marked leaders and ties", async () => {
@@ -193,6 +227,59 @@ describe("station analytics", () => {
 
     expect(await screen.findByText("LEADER")).toBeVisible();
     expect(screen.getByText("Tie")).toBeVisible();
+  });
+
+  it("renders a zero-vote snapshot without invalid percentages", async () => {
+    renderAnalytics({
+      ...sampleSnapshot,
+      ballotsCast: 0,
+      rosterSize: 0,
+      turnoutPercent: 0,
+      invitationCounts: { sent: 0, queued: 0, failed: 0, notSent: 0 },
+      categories: [
+        {
+          ...sampleSnapshot.categories[0]!,
+          candidates: sampleSnapshot.categories[0]!.candidates.map(
+            (candidate) => ({ ...candidate, count: 0, percentage: 0 }),
+          ),
+        },
+      ],
+    });
+
+    expect(await screen.findByText("0.0%")).toBeVisible();
+    expect(screen.getByText("0 / 0")).toBeVisible();
+    expect(screen.queryByText(/NaN|null/i)).not.toBeInTheDocument();
+  });
+
+  it("renders a translated message from a real API error response", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({ error: { key: "errors.station.not_found" } }),
+          {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      ),
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StationAnalytics
+          stationId="missing-station"
+          stationMode="CLOSED_VOTE"
+          stationStatus="OPEN"
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByText("The station could not be found."),
+    ).toBeVisible();
   });
 
   it("shows check-in timestamps and counts without voter or candidate details", async () => {

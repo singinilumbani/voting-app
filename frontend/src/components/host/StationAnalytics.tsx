@@ -125,11 +125,7 @@ export function TurnoutGauge({
   const t = useT();
   if (snapshot.stationMode === "PUBLIC_POLL") {
     return (
-      <KpiCard title={t("analytics.turnoutTitle")}>
-        <div className="analytics-kpi__public-count">
-          <strong>{snapshot.ballotsCast}</strong>
-          <span>{t("analytics.ballotsCastLabel")}</span>
-        </div>
+      <KpiCard title={t("analytics.possibleDuplicatesTitle")}>
         <p>
           {t("analytics.possibleDuplicates", {
             count: snapshot.possibleDuplicates,
@@ -138,8 +134,9 @@ export function TurnoutGauge({
       </KpiCard>
     );
   }
+  if (snapshot.rosterSize === null) return null;
 
-  const rosterSize = snapshot.rosterSize ?? 0;
+  const rosterSize = snapshot.rosterSize;
   const turnout =
     rosterSize > 0 ? (snapshot.ballotsCast / rosterSize) * 100 : 0;
   const ringValue = Math.min(100, Math.max(0, turnout));
@@ -175,7 +172,7 @@ function BallotsCastCard({
 }: Readonly<{ snapshot: AnalyticsSnapshot }>) {
   const t = useT();
   const denominator =
-    snapshot.stationMode === "CLOSED_VOTE" ? snapshot.rosterSize ?? 0 : null;
+    snapshot.stationMode === "CLOSED_VOTE" ? snapshot.rosterSize : null;
   return (
     <KpiCard title={t("analytics.ballotsTitle")}>
       <strong className="analytics-kpi__value">
@@ -548,6 +545,11 @@ export function StationAnalytics({
         <M3Banner variant="info">{t("analytics.waitingForVoting")}</M3Banner>
       ) : snapshot ? (
         <>
+          {snapshot.stationMode === "PUBLIC_POLL" && (
+            <M3Banner variant="info">
+              {t("analytics.publicPollNotice")}
+            </M3Banner>
+          )}
           {snapshot.state === "FINAL" && (
             <M3Banner variant="info">{t("analytics.finalResults")}</M3Banner>
           )}

@@ -4,6 +4,7 @@ import { ApiError, apiFetch, apiFetchWithStatus } from "./client";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("API client", () => {
@@ -52,6 +53,32 @@ describe("API client", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/api/v1/test"),
       expect.objectContaining({ credentials: "include" }),
+    );
+  });
+
+  it("logs safe schema diagnostics in development without exposing response data", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ privateValue: "must-not-be-logged" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    await expect(
+      apiFetch("/api/v1/test", z.object({ ok: z.boolean() })),
+    ).rejects.toBeInstanceOf(z.ZodError);
+
+    expect(consoleError).toHaveBeenCalledWith(
+      "API response schema validation failed",
+      [{ code: "invalid_type", path: ["ok"] }],
+    );
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(
+      "must-not-be-logged",
     );
   });
 

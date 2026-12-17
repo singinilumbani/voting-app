@@ -126,8 +126,8 @@ function StationCard({ station }: Readonly<{ station: StationDto }>) {
   const summary = summaryQuery.data;
   const restrictedMetrics =
     summary?.stationMode === "CLOSED_VOTE" &&
-    summary.rosterSize !== undefined &&
-    summary.invitationCounts
+    summary.rosterSize !== null &&
+    summary.invitationCounts !== null
       ? {
           rosterSize: summary.rosterSize,
           invitationsSent: summary.invitationCounts.sent,

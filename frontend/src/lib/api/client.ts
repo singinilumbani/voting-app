@@ -149,7 +149,20 @@ export async function apiFetchWithBaseAndStatus<T>(
   const payload: unknown = contentType.includes("application/json")
     ? await response.json()
     : await response.text();
-  return { data: schema.parse(payload), status: response.status };
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) {
+    if (process.env.NODE_ENV === "development") {
+      console.error(
+        "API response schema validation failed",
+        parsed.error.issues.map((issue) => ({
+          code: issue.code,
+          path: issue.path,
+        })),
+      );
+    }
+    throw parsed.error;
+  }
+  return { data: parsed.data, status: response.status };
 }
 
 export async function apiFetchText(
