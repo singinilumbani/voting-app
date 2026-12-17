@@ -1,0 +1,6 @@
+First Name,Last Name,Email Address
+=SUM(1,1),Tester,formula1@example.test
+"++=cmd|' /C calc'!A0",User,formula2@example.test
+@evil,-dash,formula3@example.test
+===,EmptyAfterStrip,formula4@example.test
+BadEmail,User,not-an-email

@@ -31,6 +31,8 @@ The machine-readable result is in [integration/ui-audit/.tmp/07-verification-res
 - **Desktop/Mobile Live Analytics Round 2:** VERIFIED FIXED. Open and Restricted snapshots render in “Live Connected” state with no unexpected-error banner. Open mode showed Ballots Cast, countdown, leaderboards, and no null/NaN turnout text. Restricted mode showed turnout gauge and invitation progress. Audit and CSV controls rendered; snapshot/audit requests returned HTTP 200.
 - **Restricted Roster DRAFT:** PASS for visible controls and translated validation. The formula-injection fixture exposed `=SUM(1,1)` still visible in the validation row; this remains an open sanitization defect.
 - **Restricted Roster OPEN:** PASS. Desktop and Mobile showed the lock explanation and OPEN badge. Direct roster write returned HTTP 403 with `errors.roster.locked`.
+- **Round 4 Restricted Roster DRAFT formula verification:** PASS. The 5-row fixture showed sanitized formula prefixes, translated missing-name and invalid-email reasons, and zero formula-prefixed export cells.
+- **Round 4 P1-4:** FAIL / NOT VERIFIED. The fresh verification link expired and redirected to `/verification-link-expired`; the account's verified state was not confirmed.
 
 ## Round 2 Verification
 

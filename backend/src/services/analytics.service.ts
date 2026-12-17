@@ -6,6 +6,7 @@ import type {
   AnalyticsSnapshot,
   AnalyticsSnapshotCache
 } from './analytics.repository.js';
+import { protectCsvCell } from '../shared/roster/index.js';
 
 const CACHE_TTL_MS = 2_000;
 
@@ -171,8 +172,7 @@ export class AnalyticsService {
 }
 
 function csvCell(value: string | number | boolean): string {
-  let text = String(value);
-  if (/^[\t\r\n ]*[=+\-@]/u.test(text)) text = `'${text}`;
+  const text = typeof value === 'string' ? protectCsvCell(value) : String(value);
   return `"${text.replaceAll('"', '""')}"`;
 }
 

@@ -6,7 +6,7 @@ import { ConfirmDialog, M3ModalDialog } from "@/components/ui/dialogs";
 import { useT } from "@/lib/i18n";
 import { stationsApi } from "@/lib/api/stations";
 import { ApiError } from "@/lib/api/client";
-import { validateRosterRow } from "@/lib/shared/roster";
+import { sanitizeName, validateRosterRow } from "@/lib/shared/roster";
 
 type Member = Readonly<{
   id: string;
@@ -92,23 +92,27 @@ export function RosterTable({
   function openEdit(member: Member) {
     setEditing(member);
     setEdit({
-      firstName: member.firstName,
-      lastName: member.lastName,
+      firstName: sanitizeName(member.firstName),
+      lastName: sanitizeName(member.lastName),
       email: member.email,
     });
   }
 
   async function saveEdit() {
     if (!editing) return;
-    const validation = validateRosterRow(edit);
-    if (validation.errors.length > 0) {
+    const validation = validateRosterRow({
+      ...edit,
+      firstName: sanitizeName(edit.firstName),
+      lastName: sanitizeName(edit.lastName),
+    });
+    if (!validation.ok || !validation.value) {
       setError("errors.roster.validation");
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await stationsApi.updateRosterMember(stationId, editing.id, validation.row);
+      await stationsApi.updateRosterMember(stationId, editing.id, validation.value);
       setEditing(null);
       await load();
     } catch (failure) {
@@ -217,7 +221,7 @@ export function RosterTable({
           <tbody>
             {(data?.members ?? []).map((member) => (
               <tr key={member.id}>
-                <td>{`${member.firstName} ${member.lastName}`}</td>
+                <td>{`${sanitizeName(member.firstName)} ${sanitizeName(member.lastName)}`}</td>
                 <td>{member.email}</td>
                 <td>
                   <span className={`roster-status roster-status--${member.dispatchStatus.toLowerCase()}`}>

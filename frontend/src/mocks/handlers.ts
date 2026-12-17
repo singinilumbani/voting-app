@@ -3,7 +3,10 @@ import { http, HttpResponse } from "msw";
 import { z } from "zod";
 import type { ActivityLog, HostDto, StationDto } from "@/lib/api/schemas";
 import messages from "@/locales/en.json";
-import { validateRosterRow } from "@/lib/shared/roster";
+import {
+  normalizeRosterRow,
+  validateRosterRow,
+} from "@/lib/shared/roster";
 import { PASSWORD_POLICY } from "@/lib/shared";
 
 let host: HostDto = {
@@ -633,6 +636,9 @@ export const handlers: RequestHandler[] = [
         body.data.kind === "host_branding"
           ? "host_branding_signed"
           : "candidate_photo_signed",
+      overwrite: true,
+      tags: "account_type,station_id",
+      allowedFormats: "jpg,png,webp",
       maxBytes: 2 * 1024 * 1024,
     });
   }),
@@ -847,9 +853,10 @@ export const handlers: RequestHandler[] = [
       }
       const existing = mockRoster.get(stationId) ?? [];
       const invalid: { index: number; errors: string[] }[] = [];
-      const normalizedRows = body.data.rows.map((row) =>
-        validateRosterRow(row),
-      );
+      const normalizedRows = body.data.rows.map((row) => ({
+        validation: validateRosterRow(row),
+        row: normalizeRosterRow(row),
+      }));
       const counts = new Map<string, number>();
       for (const result of normalizedRows) {
         const email = result.row.email;
@@ -857,7 +864,7 @@ export const handlers: RequestHandler[] = [
       }
       const storedRows = normalizedRows.flatMap((result, index) => {
         const email = result.row.email;
-        const errors: string[] = [...result.errors];
+        const errors: string[] = [...result.validation.errors];
         if (
           existing.some(
             (member) => member.email.toLowerCase() === email,
@@ -911,7 +918,7 @@ export const handlers: RequestHandler[] = [
         );
       }
       const validation = validateRosterRow(body.data);
-      if (validation.errors.length > 0) {
+      if (!validation.ok || !validation.value) {
         return HttpResponse.json(
           { error: { key: "errors.roster.validation" } },
           { status: 400 },
@@ -919,7 +926,7 @@ export const handlers: RequestHandler[] = [
       }
       if (
         (mockRoster.get(stationId) ?? []).some(
-          (existing) => existing.email.toLowerCase() === validation.row.email,
+          (existing) => existing.email.toLowerCase() === validation.value?.email,
         )
       ) {
         return HttpResponse.json(
@@ -929,7 +936,7 @@ export const handlers: RequestHandler[] = [
       }
       const member = {
         id: crypto.randomUUID(),
-        ...validation.row,
+        ...validation.value,
         dispatchStatus: "NOT_SENT" as const,
         hasVoted: false,
       };
@@ -973,7 +980,7 @@ export const handlers: RequestHandler[] = [
         );
       }
       const validation = validateRosterRow(body.data);
-      if (validation.errors.length > 0) {
+      if (!validation.ok || !validation.value) {
         return HttpResponse.json(
           { error: { key: "errors.roster.validation" } },
           { status: 400 },
@@ -983,7 +990,7 @@ export const handlers: RequestHandler[] = [
         members.some(
           (member) =>
             member.id !== memberId &&
-            member.email.toLowerCase() === validation.row.email,
+            member.email.toLowerCase() === validation.value?.email,
         )
       ) {
         return HttpResponse.json(
@@ -991,7 +998,7 @@ export const handlers: RequestHandler[] = [
           { status: 409 },
         );
       }
-      const result = { ...updated, ...validation.row };
+      const result = { ...updated, ...validation.value };
       mockRoster.set(
         stationId,
         members.map((member) => (member.id === memberId ? result : member)),

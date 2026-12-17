@@ -8,6 +8,30 @@ afterEach(() => {
 });
 
 describe("RosterTable", () => {
+  it("sanitizes formula prefixes from roster names before display", async () => {
+    vi.spyOn(stationsApi, "roster").mockResolvedValue({
+      members: [
+        {
+          id: "member-1",
+          firstName: "=Mary",
+          lastName: "-Phiri",
+          email: "mary@example.com",
+          dispatchStatus: "NOT_SENT",
+          hasVoted: false,
+        },
+      ],
+      counts: { total: 1, notSent: 1, queued: 0, sent: 0, failed: 0 },
+      total: 1,
+      page: 1,
+      pageSize: 25,
+    });
+
+    render(<RosterTable stationId="station-1" stationStatus="DRAFT" />);
+
+    expect(await screen.findByText("Mary Phiri")).toBeInTheDocument();
+    expect(screen.queryByText("=Mary -Phiri")).not.toBeInTheDocument();
+  });
+
   it("renders roster counts and locks controls outside DRAFT", async () => {
     vi.spyOn(stationsApi, "roster").mockResolvedValue({
       members: [
@@ -68,6 +92,56 @@ describe("RosterTable", () => {
 
     await waitFor(() =>
       expect(resend).toHaveBeenCalledWith("station-1", "member-1"),
+    );
+  });
+
+  it("sanitizes formula prefixes when committing an inline roster edit", async () => {
+    const updateRosterMember = vi
+      .spyOn(stationsApi, "updateRosterMember")
+      .mockResolvedValue({
+        member: {
+          id: "member-1",
+          firstName: "SUM(1,1)",
+          lastName: "Phiri",
+          email: "mary@example.com",
+          dispatchStatus: "NOT_SENT",
+          hasVoted: false,
+        },
+      });
+    vi.spyOn(stationsApi, "roster").mockResolvedValue({
+      members: [
+        {
+          id: "member-1",
+          firstName: "Mary",
+          lastName: "Phiri",
+          email: "mary@example.com",
+          dispatchStatus: "NOT_SENT",
+          hasVoted: false,
+        },
+      ],
+      counts: { total: 1, notSent: 1, queued: 0, sent: 0, failed: 0 },
+      total: 1,
+      page: 1,
+      pageSize: 25,
+    });
+
+    render(<RosterTable stationId="station-1" stationStatus="DRAFT" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "First Name" }), {
+      target: { value: "=SUM(1,1)" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(updateRosterMember).toHaveBeenCalledWith(
+        "station-1",
+        "member-1",
+        {
+          firstName: "SUM(1,1)",
+          lastName: "Phiri",
+          email: "mary@example.com",
+        },
+      ),
     );
   });
 });

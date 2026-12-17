@@ -3,11 +3,18 @@
     {
       "row": { "firstName": "  Mary   Jane ", "lastName": "Phiri", "email": " Mary.Phiri@Example.COM " },
       "normalized": { "firstName": "Mary Jane", "lastName": "Phiri", "email": "mary.phiri@example.com" }
-    }
+    },
+    { "row": { "firstName": "=SUM(1,1)", "lastName": "Phiri", "email": "sum@example.com" }, "normalized": { "firstName": "SUM(1,1)", "lastName": "Phiri", "email": "sum@example.com" } },
+    { "row": { "firstName": "++=cmd|' /C calc'!A0", "lastName": "Zulu", "email": "cmd@example.com" }, "normalized": { "firstName": "cmd|' /C calc'!A0", "lastName": "Zulu", "email": "cmd@example.com" } },
+    { "row": { "firstName": "@evil", "lastName": "Banda", "email": "evil@example.com" }, "normalized": { "firstName": "evil", "lastName": "Banda", "email": "evil@example.com" } },
+    { "row": { "firstName": "-1+2", "lastName": "Tembo", "email": "minus@example.com" }, "normalized": { "firstName": "1+2", "lastName": "Tembo", "email": "minus@example.com" } },
+    { "row": { "firstName": "\t=1+1", "lastName": "Mbewe", "email": "tab@example.com" }, "normalized": { "firstName": "1+1", "lastName": "Mbewe", "email": "tab@example.com" } }
   ],
   "invalid": [
     { "row": { "firstName": "", "lastName": "", "email": "" }, "errors": ["MISSING_FIRST_NAME", "MISSING_LAST_NAME", "MISSING_EMAIL"] },
     { "row": { "firstName": "A", "lastName": "B", "email": "not-an-email" }, "errors": ["INVALID_EMAIL"] },
-    { "row": { "firstName": "A", "lastName": "This name is deliberately longer than one hundred characters and should be rejected because this roster field has a strict maximum length limit", "email": "a@b.com" }, "errors": ["TOO_LONG"] }
+    { "row": { "firstName": "A", "lastName": "This name is deliberately longer than one hundred characters and should be rejected because this roster field has a strict maximum length limit", "email": "a@b.com" }, "errors": ["TOO_LONG"] },
+    { "row": { "firstName": "===", "lastName": "Phiri", "email": "empty-first@example.com" }, "errors": ["MISSING_FIRST_NAME"] },
+    { "row": { "firstName": "Mary", "lastName": "===", "email": "empty-last@example.com" }, "errors": ["MISSING_LAST_NAME"] }
   ]
 }

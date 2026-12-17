@@ -51,14 +51,26 @@ export function isValidEmail(value: unknown): boolean {
 export function sanitizeName(value: unknown): string {
   if (typeof value !== 'string') return '';
   let result = value.replace(/[\u0000-\u001f\u007f]/gu, '');
-  result = result.trim();
   for (;;) {
-    const stripped = result.replace(/^(?:=|\+|-|@|\t|\r)+/u, '');
+    const trimmed = result.replace(/^\s+/u, '');
+    const stripped = trimmed.replace(/^[=+\-@]+/u, '');
     if (stripped === result) break;
     result = stripped;
   }
   result = result.replace(/\s+/gu, ' ').trim();
   return result;
+}
+
+export function sanitizeCsvText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  let result = value.replace(/[\u0000-\u001f\u007f]/gu, '');
+  for (;;) {
+    const trimmed = result.replace(/^\s+/u, '');
+    const stripped = trimmed.replace(/^[=+\-@]+/u, '');
+    if (stripped === result) break;
+    result = stripped;
+  }
+  return result.trim();
 }
 
 export function validateRosterRow(row: RosterRowInput): RosterRowValidation {
@@ -102,8 +114,5 @@ export function dedupeRows(rows: readonly RosterRowInput[]): {
 }
 
 export function protectCsvCell(value: string): string {
-  const sanitized = sanitizeName(value);
-  if (sanitized.length === 0) return '';
-  const raw = value.replace(/[\t\r]/gu, '').trimStart();
-  return /^[=+\-@]/u.test(raw) ? `'${sanitized}` : sanitized;
+  return sanitizeCsvText(value);
 }

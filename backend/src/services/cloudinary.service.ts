@@ -6,6 +6,9 @@ export interface CloudinarySignature {
   publicId: string;
   assetFolder: string;
   uploadPreset: 'candidate_photo_signed' | 'host_branding_signed';
+  overwrite: boolean;
+  tags: string;
+  allowedFormats: string;
   timestamp: number;
   signature: string;
   maxBytes: number;
@@ -87,6 +90,9 @@ export class CloudinaryService {
       publicId,
       assetFolder,
       uploadPreset,
+      overwrite: true,
+      tags: 'account_type,station_id',
+      allowedFormats: 'jpg,png,webp',
       timestamp,
       signature,
       maxBytes: 2_097_152,

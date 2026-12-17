@@ -13,6 +13,9 @@ import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
 const cloudinaryResponseSchema = z.object({
   public_id: z.string().min(1),
 });
+const cloudinaryErrorSchema = z.object({
+  error: z.object({ message: z.string().optional() }).optional(),
+});
 
 export type ImageUploaderProps = Readonly<{
   stationId: string;
@@ -55,6 +58,21 @@ function uploadToCloudinary(
     });
     request.addEventListener("load", () => {
       if (request.status < 200 || request.status >= 300) {
+        if (process.env.NODE_ENV !== "production") {
+          let message: string | undefined;
+          try {
+            const parsed = cloudinaryErrorSchema.safeParse(
+              JSON.parse(request.responseText) as unknown,
+            );
+            message = parsed.success ? parsed.data.error?.message : undefined;
+          } catch {
+            message = undefined;
+          }
+          console.error("Cloudinary upload failed", {
+            status: request.status,
+            ...(message ? { message: message.slice(0, 500) } : {}),
+          });
+        }
         reject(new Error("station.image.uploadFailed"));
         return;
       }
@@ -84,9 +102,12 @@ function uploadToCloudinary(
     body.append("api_key", signature.apiKey);
     body.append("timestamp", String(signature.timestamp));
     body.append("signature", signature.signature);
-    if (signature.publicId) body.append("public_id", signature.publicId);
-    if (signature.assetFolder) body.append("asset_folder", signature.assetFolder);
-    if (signature.uploadPreset) body.append("upload_preset", signature.uploadPreset);
+    body.append("public_id", signature.publicId);
+    body.append("asset_folder", signature.assetFolder);
+    body.append("upload_preset", signature.uploadPreset);
+    body.append("overwrite", String(signature.overwrite));
+    body.append("tags", signature.tags);
+    body.append("allowed_formats", signature.allowedFormats);
     request.send(body);
   });
 }
@@ -119,6 +140,7 @@ export function ImageUploader({
   const preview = publicId
     ? cloudinaryImageUrl(publicId, "ballot_card_thumb")
     : null;
+  const fileInputId = `image-upload-${stationId}-${kind}-${candidateUuid ?? draftSessionId}`;
 
   async function uploadPrepared(
     blob: Blob,
@@ -228,10 +250,14 @@ export function ImageUploader({
           className="station-image-preview"
         />
       )}
-      <label className="station-image-uploader__file">
+      <label
+        className="station-image-uploader__file"
+        htmlFor={fileInputId}
+      >
         <span>{fileLabel}</span>
         <input
           ref={fileInput}
+          id={fileInputId}
           type="file"
           accept="image/*"
           onChange={(event) => void handleFileChange(event)}

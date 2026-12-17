@@ -60,6 +60,38 @@ function makeService(repository: RosterRepository, max = 2500) {
 }
 
 describe('RosterService', () => {
+  it('strips formula prefixes during import, add and edit', async () => {
+    const { repository, members } = makeRepository();
+    const service = makeService(repository);
+
+    const imported = await service.import('host', 'station', [
+      { firstName: '=SUM(1,1)', lastName: '++Phiri', email: 'formula@example.com' },
+      { firstName: '===', lastName: 'Banda', email: 'missing@example.com' }
+    ]);
+    expect(imported.stored).toBe(1);
+    expect(imported.invalid).toEqual([
+      { index: 1, errors: ['MISSING_FIRST_NAME'] }
+    ]);
+    expect(members[0]?.firstName).toBe('SUM(1,1)');
+    expect(members[0]?.lastName).toBe('Phiri');
+
+    const added = await service.add('host', 'station', {
+      firstName: '\t@evil',
+      lastName: '-Banda',
+      email: 'manual@example.com'
+    });
+    expect(added.firstName).toBe('evil');
+    expect(added.lastName).toBe('Banda');
+
+    const updated = await service.update('host', 'station', String(added.id), {
+      firstName: '++=cmd',
+      lastName: '@Zulu',
+      email: 'manual@example.com'
+    });
+    expect(updated.firstName).toBe('cmd');
+    expect(updated.lastName).toBe('Zulu');
+  });
+
   it('performs a partial import and rejects duplicate batch and existing emails', async () => {
     const { repository, members } = makeRepository();
     const service = makeService(repository);
@@ -142,7 +174,9 @@ describe('RosterService', () => {
       hasVoted: false
     });
     const csv = await makeService(repository).exportCsv('host', 'station');
-    expect(csv).toContain("'cmd");
-    expect(csv).toContain("'attacker");
+    expect(csv).not.toContain('=cmd');
+    expect(csv).not.toContain('=attacker');
+    expect(csv).toContain('cmd');
+    expect(csv).toContain('attacker');
   });
 });

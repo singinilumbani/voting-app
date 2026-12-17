@@ -21,14 +21,14 @@
 | Draft reload/resume | PASS | Prompt true; resumed true; GET 200. |
 | v4 Roster step | PASS | Group details → Categories → Candidates → Roster → Dispatch & Voting Window. |
 | Individual real voter | PASS | HTTP 201; address not recorded. |
-| CSV validation/import | PASS | 2 valid, 2 invalid, 0 duplicates; import HTTP 200. |
+| CSV validation/import | PASS | 2 valid, 3 invalid, 0 duplicates; import HTTP 200. |
 | Synthetic .test row cleanup | PASS | HTTP 204 before dispatch. |
-| Daily capacity | VISUAL ISSUE | UI 294 / configured 300 emails/day. |
+| Daily capacity | VISUAL ISSUE | UI 289 / configured 300 emails/day. |
 | Real invitation dispatch | PASS | HTTP 200; job statuses {"SENT":1}. |
 | Restricted launched | PASS | OPEN; identifiers saved to state.json. |
 | Open skips Roster/dispatch | PASS | roster=true, dispatch panel absent=true. |
 | Open launched | PASS | OPEN; identifiers saved to state.json. |
-| Populated dashboard and FAB | PASS | Cards D/M 18/18; FAB D/M true/true. |
+| Populated dashboard and FAB | PASS | Cards D/M 27/27; FAB D/M true/true. |
 
 ## Screenshots
 
@@ -115,13 +115,7 @@
 
 - Console warnings/errors: 0
 - Uncaught exceptions: 0
-- Failed requests: 9
-  - GET /api/v1/host/stations/:id/analytics/snapshot: net::ERR_ABORTED
-  - GET /api/v1/host/stations/:id/analytics/snapshot: net::ERR_ABORTED
-  - GET /api/v1/host/stations/:id/analytics/snapshot: net::ERR_ABORTED
-  - GET /api/v1/host/stations/:id/analytics/snapshot: net::ERR_ABORTED
-  - GET /api/v1/host/stations/:id/analytics/snapshot: net::ERR_ABORTED
-  - GET /api/v1/host/stations/:id/analytics/snapshot: net::ERR_ABORTED
+- Failed requests: 3
   - GET /api/v1/host/stations/:id/analytics/snapshot: net::ERR_ABORTED
   - GET /api/v1/host/stations/:id/analytics/snapshot: net::ERR_ABORTED
   - GET /api/v1/host/stations/:id/analytics/snapshot: net::ERR_ABORTED

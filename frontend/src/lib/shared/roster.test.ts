@@ -1,7 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { normalizeRosterRow, validateRosterRow, type RosterRow } from "./roster";
+import {
+  dedupeRows,
+  isValidEmail,
+  normalizeEmail,
+  normalizeRosterRow,
+  protectCsvCell,
+  sanitizeName,
+  validateRosterRow,
+  type RosterRow,
+} from "./roster";
 
 type Vector = Readonly<{
   valid: readonly {
@@ -23,16 +32,26 @@ describe("roster validation vectors", () => {
     const vector = JSON.parse(text) as Vector;
     for (const item of vector.valid) {
       expect(normalizeRosterRow(item.row)).toEqual(item.normalized);
-      expect(validateRosterRow(item.row).errors).toEqual([]);
+      expect(validateRosterRow(item.row)).toMatchObject({
+        ok: true,
+        value: item.normalized,
+        errors: [],
+      });
     }
     for (const item of vector.invalid) {
-      expect(validateRosterRow(item.row).errors).toEqual(
-        expect.arrayContaining([...item.errors]),
-      );
+      expect(validateRosterRow(item.row).errors).toEqual([...item.errors]);
     }
   });
 
+  it("normalizes email and rejects malformed practical addresses", () => {
+    expect(normalizeEmail("  Voter@Example.COM ")).toBe("voter@example.com");
+    expect(isValidEmail("voter@example.com")).toBe(true);
+    expect(isValidEmail("voter@localhost")).toBe(false);
+    expect(isValidEmail("bad..dots@example.com")).toBe(false);
+  });
+
   it("neutralizes repeated spreadsheet prefixes in names without altering plus-address emails", () => {
+    expect(sanitizeName("=+-@Mary")).toBe("Mary");
     expect(
       normalizeRosterRow({
         firstName: "=+-@Mary",
@@ -44,6 +63,22 @@ describe("roster validation vectors", () => {
       lastName: "Phiri",
       email: "mary+vote@example.com",
     });
+  });
+
+  it("deduplicates case-insensitive normalized emails", () => {
+    const result = dedupeRows([
+      { firstName: "A", lastName: "A", email: " voter@example.com " },
+      { firstName: "B", lastName: "B", email: "VOTER@EXAMPLE.COM" },
+    ]);
+
+    expect(result.duplicates).toEqual([1]);
+    expect(result.rows[1]?.errors).toEqual(["DUPLICATE_IN_BATCH"]);
+  });
+
+  it("protects CSV cells from formula prefixes", () => {
+    expect(protectCsvCell("=cmd")).toBe("cmd");
+    expect(protectCsvCell("\t=1+1")).toBe("1+1");
+    expect(protectCsvCell("===")).toBe("");
   });
 
   it("removes control characters and normalizes a plus-address email", () => {

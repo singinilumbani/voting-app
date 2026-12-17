@@ -176,4 +176,45 @@ describe('analytics audit', () => {
       nextBefore: '2026-12-17T10:00:00.000Z'
     });
   });
+
+  describe('analytics CSV formula protection', () => {
+    it('neutralizes formula prefixes in station, category and candidate text', async () => {
+      const station = {
+        id: 'station-open',
+        hostId: 'host-1',
+        name: '=Election',
+        mode: 'PUBLIC_POLL' as const,
+        status: 'OPEN' as const,
+        voteStartsAt: new Date(Date.now() - 1000),
+        voteEndsAt: new Date(Date.now() + 60_000)
+      };
+      const repository = {
+        findOwnedStation: async () => station,
+        countPublicPollBallots: async () => ({
+          ballotsCast: 1,
+          rosterSize: null,
+          invitationCounts: null,
+          possibleDuplicates: 0
+        }),
+        listCategories: async () => [
+          { id: 'category-1', pollingStationId: station.id, title: '+Choice, One', displayOrder: 0 }
+        ],
+        listCandidates: async () => [
+          { id: 'candidate-1', categoryId: 'category-1', name: '@Candidate "One"', cloudinaryPublicId: null }
+        ],
+        countVotesByCategory: async () => [
+          { categoryId: 'category-1', candidateId: 'candidate-1', count: 1 }
+        ]
+      } as unknown as AnalyticsRepositoryPort;
+      const csv = await new AnalyticsService(repository, new MemoryCache()).exportCsv(
+        'host-1',
+        station.id
+      );
+      expect(csv).not.toContain('=Election');
+      expect(csv).not.toContain('+Choice');
+      expect(csv).not.toContain('@Candidate');
+      expect(csv).toContain('Choice, One');
+      expect(csv).toContain('Candidate ""One""');
+    });
+  });
 });

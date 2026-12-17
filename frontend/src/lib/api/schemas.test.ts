@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   analyticsSnapshotSchema,
   invitationStatusSchema,
+  uploadSignatureSchema,
 } from "./schemas";
 
 const openSnapshot = {
@@ -123,5 +124,32 @@ describe("invitationStatusSchema", () => {
     expect(typeof result.queuePending).toBe("boolean");
     expect(result.counts).toEqual(counts);
     expect(result.estimatedDailyCapacity).toBe(300);
+  });
+});
+
+describe("uploadSignatureSchema", () => {
+  it("preserves every signed Cloudinary upload parameter", () => {
+    expect(
+      uploadSignatureSchema.parse({
+        cloudName: "demo",
+        apiKey: "test-key",
+        timestamp: 100,
+        signature: "test-signature",
+        publicId: "draft/logo",
+        assetFolder: "voting-app/draft",
+        uploadPreset: "host_branding_signed",
+        overwrite: true,
+        tags: "account_type,station_id",
+        allowedFormats: "jpg,png,webp",
+        maxBytes: 2 * 1024 * 1024,
+      }),
+    ).toMatchObject({
+      publicId: "draft/logo",
+      assetFolder: "voting-app/draft",
+      uploadPreset: "host_branding_signed",
+      overwrite: true,
+      tags: "account_type,station_id",
+      allowedFormats: "jpg,png,webp",
+    });
   });
 });

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stationsApi } from "@/lib/api/stations";
 import { RosterImportStep } from "./RosterImportStep";
@@ -18,7 +24,142 @@ function rosterFile(rows: number): File {
   return new File([csv], "members.csv", { type: "text/csv" });
 }
 
+function csvCell(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
 describe("RosterImportStep", () => {
+  it("sanitizes formula-prefixed names before preview and import", async () => {
+    const importRoster = vi
+      .spyOn(stationsApi, "importRoster")
+      .mockResolvedValue({ stored: 5, invalid: [] });
+    const unsafeNames = [
+      "=SUM(1,1)",
+      "++=cmd|' /C calc'!A0",
+      "@evil",
+      "-1+2",
+      "\t=1+1",
+    ];
+    const csv = [
+      "First Name,Last Name,Email Address",
+      ...unsafeNames.map(
+        (name, index) =>
+          `${csvCell(name)},Example,member${index}@example.com`,
+      ),
+    ].join("\n");
+    render(<RosterImportStep stationId="station-1" />);
+    fireEvent.change(screen.getByLabelText("Upload roster CSV or XLSX"), {
+      target: {
+        files: [new File([csv], "formula-prefixes.csv", { type: "text/csv" })],
+      },
+    });
+
+    const table = await screen.findByRole("table", { name: "Roster validation" });
+    const firstNames = await within(table).findAllByRole("textbox", {
+      name: "First Name",
+    });
+    expect(firstNames.map((input) => (input as HTMLInputElement).value)).toEqual([
+      "SUM(1,1)",
+      "cmd|' /C calc'!A0",
+      "evil",
+      "1+2",
+      "1+1",
+    ]);
+    expect(
+      firstNames.some((input) => /^[=+\-@\t\r]/.test((input as HTMLInputElement).value)),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Import valid rows" }));
+
+    await waitFor(() => expect(importRoster).toHaveBeenCalledOnce());
+    const submitted = importRoster.mock.calls[0]?.[1] ?? [];
+    expect(submitted.map((row) => row.firstName)).toEqual([
+      "SUM(1,1)",
+      "cmd|' /C calc'!A0",
+      "evil",
+      "1+2",
+      "1+1",
+    ]);
+    expect(
+      submitted.some((row) => /^[=+\-@\t\r]/.test(row.firstName)),
+    ).toBe(false);
+  });
+
+  it("marks names emptied by formula stripping invalid with translated copy", async () => {
+    render(<RosterImportStep stationId="station-1" />);
+    fireEvent.change(screen.getByLabelText("Upload roster CSV or XLSX"), {
+      target: {
+        files: [
+          new File(
+            ["First Name,Last Name,Email Address\n===,Example,member@example.com"],
+            "empty-name.csv",
+            { type: "text/csv" },
+          ),
+        ],
+      },
+    });
+
+    expect(await screen.findByText("First name is required.")).toBeInTheDocument();
+    expect(screen.queryByText(/roster\.reason(?:\.|\b)/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import valid rows" })).toBeDisabled();
+    expect(screen.getByRole("row", { name: /First name is required/ })).toHaveClass(
+      "roster-row--invalid",
+    );
+    const firstName = within(
+      screen.getByRole("table", { name: "Roster validation" }),
+    ).getByRole("textbox", { name: "First Name" });
+    expect(firstName).toHaveValue("");
+    expect(firstName).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("strips formula prefixes entered in the preview and individual form", async () => {
+    const addMember = vi
+      .spyOn(stationsApi, "addRosterMember")
+      .mockResolvedValue({
+        member: {
+          id: "member-1",
+          firstName: "SUM(1,1)",
+          lastName: "Example",
+          email: "member@example.com",
+          dispatchStatus: "NOT_SENT",
+          hasVoted: false,
+        },
+      });
+    render(<RosterImportStep stationId="station-1" />);
+    fireEvent.change(screen.getByLabelText("Upload roster CSV or XLSX"), {
+      target: {
+        files: [rosterFile(1)],
+      },
+    });
+    const previewName = await within(
+      await screen.findByRole("table", { name: "Roster validation" }),
+    ).findByRole("textbox", { name: "First Name" });
+    fireEvent.change(previewName, { target: { value: "=SUM(1,1)" } });
+    expect(previewName).toHaveValue("SUM(1,1)");
+
+    const firstNames = screen.getAllByRole("textbox", { name: "First Name" });
+    const individualName = firstNames[1];
+    if (!individualName) throw new Error("Individual name field is missing.");
+    fireEvent.change(individualName, { target: { value: "++=SUM(1,1)" } });
+    const lastNames = screen.getAllByRole("textbox", { name: "Last Name" });
+    const individualLastName = lastNames[1];
+    if (!individualLastName)
+      throw new Error("Individual last name field is missing.");
+    fireEvent.change(individualLastName, { target: { value: "Example" } });
+    const emails = screen.getAllByRole("textbox", { name: "Email Address" });
+    const individualEmail = emails[1];
+    if (!individualEmail) throw new Error("Individual email field is missing.");
+    fireEvent.change(individualEmail, { target: { value: "member@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add Individual Member" }));
+
+    await waitFor(() =>
+      expect(addMember).toHaveBeenCalledWith("station-1", {
+        firstName: "SUM(1,1)",
+        lastName: "Example",
+        email: "member@example.com",
+      }),
+    );
+  });
+
   it("edits duplicate rows and submits normalized JSON in chunks of at most 500", async () => {
     const importRoster = vi
       .spyOn(stationsApi, "importRoster")

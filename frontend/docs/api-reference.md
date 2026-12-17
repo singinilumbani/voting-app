@@ -166,7 +166,8 @@ When a station or member limit is reached, these endpoints return HTTP 429 with
 
 - DRAFT and host-owned
 - Request: `{ kind: "candidate_photo"|"host_branding", candidateUuid?, draftSessionId }`
-- Response includes `cloudName`, `apiKey`, `timestamp`, `signature`, `publicId`, `assetFolder`, `uploadPreset`, and `maxBytes: 2097152`.
+- Response includes `cloudName`, `apiKey`, `timestamp`, `signature`, `publicId`, `assetFolder`, `uploadPreset`, `overwrite`, `tags`, `allowedFormats`, and `maxBytes: 2097152`.
+- The browser upload must post `public_id`, `asset_folder`, `upload_preset`, `overwrite=true`, `tags=account_type,station_id`, `allowed_formats=jpg,png,webp`, `timestamp`, `api_key`, `signature`, and `file`. Signed parameters are `public_id`, `asset_folder`, `upload_preset`, `overwrite`, `tags`, `allowed_formats`, and `timestamp`; the signature excludes `file`, `cloud_name`, `resource_type`, and `api_key`.
 
 `PUT /api/v1/host/stations/:stationId/logo`
 

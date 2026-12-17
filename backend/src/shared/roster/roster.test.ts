@@ -35,6 +35,12 @@ describe('roster shared module', () => {
     expect(sanitizeName('  Mary   Jane  ')).toBe('Mary Jane');
     expect(sanitizeName("=cmd|' /C calc'!A0")).toBe("cmd|' /C calc'!A0");
     expect(sanitizeName('+SUM(1,1)')).toBe('SUM(1,1)');
+    expect(sanitizeName('++=cmd')).toBe("cmd");
+    expect(sanitizeName('@evil')).toBe('evil');
+    expect(sanitizeName('-1+2')).toBe('1+2');
+    expect(sanitizeName('\t=1+1')).toBe('1+1');
+    expect(sanitizeName(' \r\n + ==evil')).toBe('evil');
+    expect(sanitizeName('===')).toBe('');
   });
 
   it('deduplicates case-insensitive whitespace-normalized emails', () => {
@@ -46,7 +52,12 @@ describe('roster shared module', () => {
   });
 
   it('protects CSV formula cells', () => {
-    expect(protectCsvCell('=cmd')).toBe("'cmd");
-    expect(protectCsvCell('+SUM(1,1)')).toBe("'SUM(1,1)");
+    expect(protectCsvCell('=cmd')).toBe('cmd');
+    expect(protectCsvCell('+SUM(1,1)')).toBe('SUM(1,1)');
+    expect(protectCsvCell('++=cmd')).toBe('cmd');
+    expect(protectCsvCell('@evil')).toBe('evil');
+    expect(protectCsvCell('-1+2')).toBe('1+2');
+    expect(protectCsvCell('\t=1+1')).toBe('1+1');
+    expect(protectCsvCell('===')).toBe('');
   });
 });

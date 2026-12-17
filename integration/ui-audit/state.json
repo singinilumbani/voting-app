@@ -1,7 +1,7 @@
 {
   "openStation": {
-    "id": "5c858952-4b62-4fc0-857c-17241c9dfcc0",
-    "publicId": "92bc9cc2b95112669e555351742ef7fc",
+    "id": "f293ff59-492e-4969-b1db-90c7ed9766ef",
+    "publicId": "4a7325348368f779e7c075c28d8ce8ca",
     "mode": "Open (Mode B)",
     "status": "OPEN",
     "source": "local API"
@@ -15,13 +15,17 @@
     "email": "msiyawanthu+ui3-mxq21xu673f88c@gmail.com"
   },
   "restrictedStation": {
-    "id": "065f27de-cb86-4dba-99d8-19341d06879c",
-    "publicId": "cc9d9ed8cb55256724550c6671fcc0ce",
+    "id": "f6639b63-6ce0-459d-aeca-9e519bff54c9",
+    "publicId": "0977aa1f23f9864f2802b2b3aa0fd894",
     "mode": "Restricted (Mode A)",
     "status": "OPEN",
     "source": "local API",
     "invitationStatus": {
       "SENT": 1
     }
+  },
+  "p14Host": {
+    "username": "uip140f2b23db82",
+    "emailAliasDomain": "gmail"
   }
 }

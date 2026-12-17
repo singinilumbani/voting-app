@@ -254,10 +254,13 @@ export const uploadSignatureSchema = z.object({
   apiKey: z.string().min(1),
   timestamp: z.number().int().positive(),
   signature: z.string().min(1),
-  publicId: z.string().min(1).optional(),
-  assetFolder: z.string().min(1).optional(),
-  uploadPreset: z.string().min(1).optional(),
-  maxBytes: z.number().int().positive().optional(),
+  publicId: z.string().min(1),
+  assetFolder: z.string().min(1),
+  uploadPreset: z.string().min(1),
+  overwrite: z.boolean(),
+  tags: z.string(),
+  allowedFormats: z.string(),
+  maxBytes: z.number().int().positive(),
   folder: z.string().min(1).optional(),
 });
 export const activityItemSchema = z.object({

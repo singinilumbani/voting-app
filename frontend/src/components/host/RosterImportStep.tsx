@@ -6,6 +6,8 @@ import { useT } from "@/lib/i18n";
 import { stationsApi } from "@/lib/api/stations";
 import { ApiError } from "@/lib/api/client";
 import {
+  normalizeEmail,
+  sanitizeName,
   validateRosterRow,
   type RosterRow,
 } from "@/lib/shared/roster";
@@ -28,7 +30,7 @@ function duplicateRowIds(rows: readonly ImportRow[]): Set<string> {
   const grouped = new Map<string, string[]>();
   for (const row of rows) {
     if (row.excluded) continue;
-    const email = validateRosterRow(row).row.email;
+    const email = normalizeEmail(row.email);
     if (!email) continue;
     const ids = grouped.get(email) ?? [];
     ids.push(row.id);
@@ -118,9 +120,18 @@ export function RosterImportStep({
   }
 
   function updateRow(id: string, patch: Partial<RosterRow>) {
+    const safePatch = {
+      ...patch,
+      ...(patch.firstName !== undefined
+        ? { firstName: sanitizeName(patch.firstName) }
+        : {}),
+      ...(patch.lastName !== undefined
+        ? { lastName: sanitizeName(patch.lastName) }
+        : {}),
+    };
     setRows((current) =>
       current.map((row) =>
-        row.id === id ? { ...row, ...patch, serverErrors: [] } : row,
+        row.id === id ? { ...row, ...safePatch, serverErrors: [] } : row,
       ),
     );
   }
@@ -128,10 +139,12 @@ export function RosterImportStep({
   async function importValid() {
     const valid = rows
       .filter((row) => !row.excluded && rowErrors(row, duplicateIds).length === 0)
-      .map((row) => ({
-        id: row.id,
-        payload: validateRosterRow(row).row,
-      }));
+      .flatMap((row) => {
+        const validation = validateRosterRow(row);
+        return validation.ok && validation.value
+          ? [{ id: row.id, payload: validation.value }]
+          : [];
+      });
     setBusy(true);
     setError(null);
     setChunkResults([]);
@@ -181,15 +194,19 @@ export function RosterImportStep({
   }
 
   async function addIndividual() {
-    const result = validateRosterRow(individual);
-    if (result.errors.length > 0) {
+    const result = validateRosterRow({
+      ...individual,
+      firstName: sanitizeName(individual.firstName),
+      lastName: sanitizeName(individual.lastName),
+    });
+    if (!result.ok || !result.value) {
       setError("errors.roster.validation");
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await stationsApi.addRosterMember(stationId, result.row);
+      await stationsApi.addRosterMember(stationId, result.value);
       setIndividual({ firstName: "", lastName: "", email: "" });
     } catch (failure) {
       setError(

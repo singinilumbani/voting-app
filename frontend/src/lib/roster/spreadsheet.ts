@@ -1,4 +1,4 @@
-import type { RosterRow } from "@/lib/shared/roster";
+import { sanitizeName, type RosterRow } from "@/lib/shared/roster";
 
 export const MAX_ROSTER_FILE_BYTES = 2 * 1024 * 1024;
 
@@ -49,8 +49,8 @@ function mapRows(matrix: unknown[][]): RosterRow[] {
   const emailIndex = headers.indexOf("email address");
   if (firstNameIndex < 0 || lastNameIndex < 0 || emailIndex < 0) return [];
   return matrix.slice(1).map((row) => ({
-    firstName: String(row[firstNameIndex] ?? ""),
-    lastName: String(row[lastNameIndex] ?? ""),
+    firstName: sanitizeName(String(row[firstNameIndex] ?? "")),
+    lastName: sanitizeName(String(row[lastNameIndex] ?? "")),
     email: String(row[emailIndex] ?? ""),
   }));
 }
