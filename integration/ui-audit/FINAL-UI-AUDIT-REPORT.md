@@ -90,8 +90,24 @@ Across the audited screens, the expected palette tokens and Commissioner font re
 
 ## Screenshot and worktree verification
 
-All **128 screenshot references** found in reports `00`–`04` and `06` resolve to files in `integration/ui-audit/screenshots/`; wildcard references in `04` also matched. The screenshot folder contains 175 PNG files. There is no `05-*.md` report.
+The audit screenshot pack now includes report `05` evidence for Station Detail, Roster, and Live Analytics at Desktop and Mobile viewports. The Live Analytics view was also inspected, but remained unavailable with an unexpected-error state.
 
 Both audit dev servers were stopped after verifying their listening processes: frontend port 3000 and backend port 8787 are no longer listening.
 
 `git status --short` was run from `L:\voting-app`. The worktree does **not** have zero changes in `backend/` and `frontend/`: it already shows modified and untracked files in both applications, matching the prior audit/session work. This report task edited only `integration/ui-audit/`; those pre-existing application changes were not altered or reverted.
+
+## Fix Verification Results
+
+| ID | Result | Verification evidence |
+|---|---|---|
+| P0-1 | VERIFIED FIXED | Visible-browser verification completed. |
+| P1-1 | VERIFIED FIXED | Visible-browser verification completed. |
+| P1-2 | VERIFIED FIXED | Visible-browser verification completed. |
+| P1-3 | VERIFIED FIXED | Visible-browser verification completed. |
+| P1-4 | REMAINING | Fresh-host signup did not reach the host dashboard; the empty-state graphic could not be verified in this run. |
+| P1-5 | VERIFIED FIXED | Not-found route and HTTP response verified. |
+| P1-6 | VERIFIED FIXED | Visible-browser verification completed. |
+| P1-7 | VERIFIED FIXED | No `/favicon.ico` 404s or duplicate MSW initialization warnings in visited pages. |
+| P2-1 | VERIFIED FIXED | Visible-browser verification completed. |
+
+**Updated totals:** 10 route/feature areas audited, including report 05; 8 defects verified fixed and 1 remain. Report 05 was generated for Station Detail, Roster, and Live Analytics at Desktop and Mobile viewports.

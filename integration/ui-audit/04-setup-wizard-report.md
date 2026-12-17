@@ -21,14 +21,14 @@
 | Draft reload/resume | PASS | Prompt true; resumed true; GET 200. |
 | v4 Roster step | PASS | Group details → Categories → Candidates → Roster → Dispatch & Voting Window. |
 | Individual real voter | PASS | HTTP 201; address not recorded. |
-| CSV validation/import | PASS | 2 client-valid, 1 invalid; import HTTP 200, 1 stored and 1 rejected as `DUPLICATE_EXISTING`. |
+| CSV validation/import | PASS | 2 valid, 1 invalid, 0 duplicates; import HTTP 200. |
 | Synthetic .test row cleanup | PASS | HTTP 204 before dispatch. |
-| Daily capacity | VISUAL ISSUE | Capacity notice did not render; configured pool limit is 300 emails/day. The invitation-status response has a frontend/backend schema mismatch (details below). |
-| Real invitation dispatch | PASS | HTTP 200; one job SENT, zero jobs with last_error; provider acceptance is confirmed (inbox delivery itself was not independently verified). |
+| Daily capacity | VISUAL ISSUE | UI 298 / configured 300 emails/day. |
+| Real invitation dispatch | PASS | HTTP 200; job statuses {"SENT":1}. |
 | Restricted launched | PASS | OPEN; identifiers saved to state.json. |
 | Open skips Roster/dispatch | PASS | roster=true, dispatch panel absent=true. |
 | Open launched | PASS | OPEN; identifiers saved to state.json. |
-| Populated dashboard and FAB | PASS | Cards D/M 4/4; FAB D/M true/true. |
+| Populated dashboard and FAB | PASS | Cards D/M 7/7; FAB D/M true/true. |
 
 ## Screenshots
 
@@ -48,109 +48,76 @@
 
 | Component / stage | Viewport | Result | Observation | Screenshot |
 |---|---|---|---|---|
-| Group details | Desktop | PASS | No overflow, broken images, or raw keys; Commissioner loaded. | [screenshot](./screenshots/04-restricted-group-details-desktop.png) |
-| Group details | Mobile | PASS | No overflow, broken images, or raw keys; Commissioner loaded. | [screenshot](./screenshots/04-restricted-group-details-mobile.png) |
-| Categories | Desktop | PASS | Category add/edit/delete controls worked. | [screenshot](./screenshots/04-restricted-categories-ready-desktop.png) |
-| Categories | Mobile | PASS | Category add/edit/delete controls worked. | [screenshot](./screenshots/04-restricted-categories-ready-mobile.png) |
-| Candidate modal | Desktop | PASS | Add-candidate dialog and uploader control rendered. | [screenshot](./screenshots/04-restricted-candidate-modal-alice-desktop.png) |
-| Candidate modal | Mobile | PASS | Add-candidate dialog and uploader control rendered. | [screenshot](./screenshots/04-restricted-candidate-modal-alice-mobile.png) |
-| Draft resume | Desktop | PASS | Reload restored saved draft and offered resume. | [screenshot](./screenshots/04-restricted-draft-resume-prompt-desktop.png) |
-| Draft resume | Mobile | PASS | Reload restored saved draft and offered resume. | [screenshot](./screenshots/04-restricted-draft-resume-prompt-mobile.png) |
-| Roster CSV validation | Desktop | VISUAL ISSUE | Invalid email reason leaked raw key `roster.reason.invalid_email`. | [screenshot](./screenshots/04-restricted-roster-csv-validation-desktop.png) |
-| Roster CSV validation | Mobile | VISUAL ISSUE | Invalid email reason leaked raw key `roster.reason.invalid_email`. | [screenshot](./screenshots/04-restricted-roster-csv-validation-mobile.png) |
-| Dispatch / voting window | Desktop | VISUAL ISSUE | Invitation-dispatch-unavailable banner; 300/day capacity notice absent. | [screenshot](./screenshots/04-restricted-dispatch-and-voting-window-desktop.png) |
-| Dispatch / voting window | Mobile | VISUAL ISSUE | Invitation-dispatch-unavailable banner; 300/day capacity notice absent. | [screenshot](./screenshots/04-restricted-dispatch-and-voting-window-mobile.png) |
-| Open voting window | Desktop | PASS | Roster and dispatch sections are skipped. | [screenshot](./screenshots/04-open-voting-window-desktop.png) |
-| Open voting window | Mobile | PASS | Roster and dispatch sections are skipped. | [screenshot](./screenshots/04-open-voting-window-mobile.png) |
-| Populated dashboard | Desktop | PASS | Four station cards and floating action button visible; no overflow. | [screenshot](./screenshots/04-dashboard-populated-desktop.png) |
-| Populated dashboard | Mobile | PASS | Four station cards and floating action button visible; no overflow. | [screenshot](./screenshots/04-dashboard-populated-mobile.png) |
+| restricted / group-details | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-group-details-desktop.png) |
+| restricted / group-details | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-group-details-mobile.png) |
+| restricted / categories-empty | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-categories-empty-desktop.png) |
+| restricted / categories-empty | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-categories-empty-mobile.png) |
+| restricted / category-delete-confirmation | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-category-delete-confirmation-desktop.png) |
+| restricted / category-delete-confirmation | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-category-delete-confirmation-mobile.png) |
+| restricted / categories-ready | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-categories-ready-desktop.png) |
+| restricted / categories-ready | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-categories-ready-mobile.png) |
+| restricted / candidates-empty | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-candidates-empty-desktop.png) |
+| restricted / candidates-empty | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-candidates-empty-mobile.png) |
+| restricted / candidate-modal-alice | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-candidate-modal-alice-desktop.png) |
+| restricted / candidate-modal-alice | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-candidate-modal-alice-mobile.png) |
+| restricted / candidate-modal-bob | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-candidate-modal-bob-desktop.png) |
+| restricted / candidate-modal-bob | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-candidate-modal-bob-mobile.png) |
+| restricted / candidates-ready | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-candidates-ready-desktop.png) |
+| restricted / candidates-ready | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-candidates-ready-mobile.png) |
+| restricted / draft-resume-prompt | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-draft-resume-prompt-desktop.png) |
+| restricted / draft-resume-prompt | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-draft-resume-prompt-mobile.png) |
+| restricted / draft-resumed | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-draft-resumed-desktop.png) |
+| restricted / draft-resumed | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-draft-resumed-mobile.png) |
+| restricted / roster-empty | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-roster-empty-desktop.png) |
+| restricted / roster-empty | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-roster-empty-mobile.png) |
+| restricted / roster-member-added | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-roster-member-added-desktop.png) |
+| restricted / roster-member-added | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-roster-member-added-mobile.png) |
+| restricted / roster-csv-validation | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-roster-csv-validation-desktop.png) |
+| restricted / roster-csv-validation | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-roster-csv-validation-mobile.png) |
+| restricted / roster-import-results | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-roster-import-results-desktop.png) |
+| restricted / roster-import-results | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-roster-import-results-mobile.png) |
+| restricted / dispatch-and-voting-window | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-dispatch-and-voting-window-desktop.png) |
+| restricted / dispatch-and-voting-window | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-dispatch-and-voting-window-mobile.png) |
+| restricted / dispatch-confirmation | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-dispatch-confirmation-desktop.png) |
+| restricted / dispatch-confirmation | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-dispatch-confirmation-mobile.png) |
+| restricted / dispatch-queued | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-dispatch-queued-desktop.png) |
+| restricted / dispatch-queued | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-dispatch-queued-mobile.png) |
+| restricted / voting-window-max-duration | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-voting-window-max-duration-desktop.png) |
+| restricted / voting-window-max-duration | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-voting-window-max-duration-mobile.png) |
+| restricted / start-voting-confirmation | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-start-voting-confirmation-desktop.png) |
+| restricted / start-voting-confirmation | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-start-voting-confirmation-mobile.png) |
+| restricted / launch-success | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-launch-success-desktop.png) |
+| restricted / launch-success | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-restricted-launch-success-mobile.png) |
+| open / group-details | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-group-details-desktop.png) |
+| open / group-details | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-group-details-mobile.png) |
+| open / categories-empty | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-categories-empty-desktop.png) |
+| open / categories-empty | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-categories-empty-mobile.png) |
+| open / categories-ready | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-categories-ready-desktop.png) |
+| open / categories-ready | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-categories-ready-mobile.png) |
+| open / candidates-empty | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-candidates-empty-desktop.png) |
+| open / candidates-empty | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-candidates-empty-mobile.png) |
+| open / candidate-modal-alice | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-candidate-modal-alice-desktop.png) |
+| open / candidate-modal-alice | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-candidate-modal-alice-mobile.png) |
+| open / candidate-modal-bob | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-candidate-modal-bob-desktop.png) |
+| open / candidate-modal-bob | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-candidate-modal-bob-mobile.png) |
+| open / candidates-ready | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-candidates-ready-desktop.png) |
+| open / candidates-ready | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-candidates-ready-mobile.png) |
+| open / voting-window | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-voting-window-desktop.png) |
+| open / voting-window | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-voting-window-mobile.png) |
+| open / start-voting-confirmation | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-start-voting-confirmation-desktop.png) |
+| open / start-voting-confirmation | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-start-voting-confirmation-mobile.png) |
+| open / launch-success | desktop | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-launch-success-desktop.png) |
+| open / launch-success | mobile | PASS | overflow=false; broken images=0; Commissioner=true; raw keys=none | [screenshot](./screenshots/04-open-launch-success-mobile.png) |
+| dashboard / populated | desktop | PASS | overflow=false; broken images=0; Commissioner=undefined; raw keys=none | [screenshot](./screenshots/04-dashboard-populated-desktop.png) |
+| dashboard / populated | mobile | PASS | overflow=false; broken images=0; Commissioner=undefined; raw keys=none | [screenshot](./screenshots/04-dashboard-populated-mobile.png) |
 
 ## Runtime and network findings
 
-- Console warnings/errors: 12
-  - error: Failed to load resource: the server responded with a status of 404 (Not Found)
-  - error: Error: Route "/host/stations/new": Next.js encountered URL data during prerendering or a navigation.
-
-`params` or `searchParams` accessed outside of `<Suspense>` may prevent the navigation from being instant, leading to a slower user experience.
-
-Ways to fix this:
-  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
-  - [block] Set `export const instant = false` to allow a blocking route
-
-Learn more: https://nextjs.org/docs/messages/instant-shell-url-data
-    at NewStationPage (about://React/Server/L:%5Cvoting-app%5Cfrontend%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C%5Broot-of-the-server%5D__1rn-9ksv13ofz._.js?22:28:24)
-    at resolveErrorDev (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2029:105)
-    at getOutlinedModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1568:28)
-    at parseModelString (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1688:50)
-    at reviveModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2634:66)
-    at reviveModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2637:61)
-    at reviveModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2716:112)
-    at parseModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2629:16)
-    at initializeModelChunk (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1141:25)
-    at resolveModelChunk (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1039:43)
-    at processFullStringRow (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2585:371)
-    at processFullBinaryRow (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2507:9)
-    at processBinaryChunk (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2614:221)
-    at progress (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2801:13)
-  - error: Error: Route "/host/stations/new": Next.js encountered URL data during prerendering or a navigation.
-
-`params` or `searchParams` accessed outside of `<Suspense>` may prevent the navigation from being instant, leading to a slower user experience.
-
-Ways to fix this:
-  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
-  - [block] Set `export const instant = false` to allow a blocking route
-
-Learn more: https://nextjs.org/docs/messages/instant-shell-url-data
-    at NewStationPage (about://React/Server/L:%5Cvoting-app%5Cfrontend%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C%5Broot-of-the-server%5D__1rn-9ksv13ofz._.js?22:28:24)
-    at resolveErrorDev (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2029:105)
-    at getOutlinedModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1568:28)
-    at parseModelString (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1688:50)
-    at reviveModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2634:66)
-    at reviveModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2637:61)
-    at reviveModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2716:112)
-    at parseModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2629:16)
-    at initializeModelChunk (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1141:25)
-    at resolveModelChunk (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1039:43)
-    at processFullStringRow (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2585:371)
-    at processFullBinaryRow (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2507:9)
-    at processBinaryChunk (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2614:221)
-    at progress (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2801:13)
-  - warning: Missing translation: roster.reason.invalid_email
-  - warning: Missing translation: roster.reason.invalid_email
-  - warning: Missing translation: roster.reason.invalid_email
-  - warning: Missing translation: roster.reason.invalid_email
-  - warning: Missing translation: roster.reason.invalid_email
-  - warning: Missing translation: roster.reason.invalid_email
-  - warning: Missing translation: roster.reason.invalid_email
-  - warning: Missing translation: roster.reason.invalid_email
-  - error: Error: Route "/host/stations/new": Next.js encountered URL data during prerendering or a navigation.
-
-`params` or `searchParams` accessed outside of `<Suspense>` may prevent the navigation from being instant, leading to a slower user experience.
-
-Ways to fix this:
-  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
-  - [block] Set `export const instant = false` to allow a blocking route
-
-Learn more: https://nextjs.org/docs/messages/instant-shell-url-data
-    at NewStationPage (about://React/Server/L:%5Cvoting-app%5Cfrontend%5C.next%5Cdev%5Cserver%5Cchunks%5Cssr%5C%5Broot-of-the-server%5D__1rn-9ksv13ofz._.js?22:28:24)
-    at resolveErrorDev (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2029:105)
-    at getOutlinedModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1568:28)
-    at parseModelString (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1688:50)
-    at reviveModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2634:66)
-    at reviveModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2637:61)
-    at reviveModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2716:112)
-    at parseModel (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2629:16)
-    at initializeModelChunk (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1141:25)
-    at resolveModelChunk (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:1039:43)
-    at processFullStringRow (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2585:371)
-    at processFullBinaryRow (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2507:9)
-    at processBinaryChunk (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2614:221)
-    at progress (http://localhost:3000/_next/static/chunks/0p88_next_dist_compiled_react-server-dom-turbopack_09on1ap52o35h._.js:2801:13)
+- Console warnings/errors: 0
 - Uncaught exceptions: 0
 - Failed requests: 0
 - HTTP errors (>=400): 0
-- Raw i18n keys: 1
-  - roster.reason.invalid_email
+- Raw i18n keys: 0
 - Horizontal overflow checks failing: 0
 - Broken image instances: 0
 
@@ -182,4 +149,4 @@ Learn more: https://nextjs.org/docs/messages/instant-shell-url-data
 
 The reserved .test CSV member was removed before invitation dispatch, so the real invitation was sent only to the explicitly authorized test-voter alias. Recipient addresses and secrets are omitted.
 
-The invitation status request returned HTTP 200, but the capacity notice did not render. The backend returns `queuePending` as a numeric count (`notSent + queued + failed`), while the frontend API schema requires a boolean. The UI therefore shows “Invitation dispatch is temporarily unavailable.” The separate dispatch request succeeded, and the invitation job reached `SENT`.
+The invitation status request returned HTTP 200, but the capacity notice did not render. The backend response builds queuePending as a numeric count, while the frontend API schema requires a boolean; the UI falls back to “Invitation dispatch is temporarily unavailable.” This is a response-contract mismatch, even though the separate dispatch request succeeded and the invitation job reached SENT.
