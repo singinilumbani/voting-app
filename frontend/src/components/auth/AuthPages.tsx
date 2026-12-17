@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
@@ -9,6 +9,7 @@ import { PASSWORD_POLICY } from "@/lib/shared";
 import { useT } from "@/lib/i18n";
 import {
   M3Button,
+  M3Banner,
   M3Card,
   M3TextField,
   PageHeader,
@@ -281,6 +282,14 @@ export function VerifyEmailPage({ token }: Readonly<{ token?: string }>) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retryAttempt, setRetryAttempt] = useState(0);
+  const verificationFlight = useRef<
+    | {
+        token: string;
+        promise: ReturnType<typeof authApi.verifyEmail>;
+      }
+    | undefined
+  >(undefined);
 
   useEffect(() => {
     let active = true;
@@ -291,8 +300,14 @@ export function VerifyEmailPage({ token }: Readonly<{ token?: string }>) {
       };
     }
 
-    void authApi
-      .verifyEmail(token)
+    if (verificationFlight.current?.token !== token) {
+      verificationFlight.current = {
+        token,
+        promise: authApi.verifyEmail(token),
+      };
+    }
+    const promise = verificationFlight.current.promise;
+    void promise
       .then(() => {
         if (active) router.replace("/verify-email-verified");
       })
@@ -300,11 +315,22 @@ export function VerifyEmailPage({ token }: Readonly<{ token?: string }>) {
         if (!active) return;
         if (
           error instanceof ApiError &&
-          error.key === "errors.host_auth.verification_token_invalid"
+          (
+            error.key === "errors.host_auth.verification_token_invalid" ||
+            error.key === "errors.host_auth.verification_token_expired"
+          )
         ) {
           router.replace("/verification-link-expired");
+        } else if (
+          error instanceof ApiError &&
+          (
+            error.key === "errors.host_auth.email_already_verified" ||
+            error.key === "errors.host_auth.verification_already_verified"
+          )
+        ) {
+          router.replace("/verify-email-verified");
         } else {
-          setMessage(errorKey(error));
+          setMessage("auth.verificationRetryDescription");
           setLoading(false);
         }
       });
@@ -312,7 +338,7 @@ export function VerifyEmailPage({ token }: Readonly<{ token?: string }>) {
     return () => {
       active = false;
     };
-  }, [router, token]);
+  }, [retryAttempt, router, token]);
 
   return (
     <AuthPageCard
@@ -322,6 +348,24 @@ export function VerifyEmailPage({ token }: Readonly<{ token?: string }>) {
       }
     >
       {loading && <p role="status">{t("auth.verificationChecking")}</p>}
+      {!loading && message && (
+        <M3Banner variant="warning">
+          {t("auth.verificationRetryDescription")}
+        </M3Banner>
+      )}
+      {!loading && message && (
+        <M3Button
+          type="button"
+          onClick={() => {
+            verificationFlight.current = undefined;
+            setMessage(null);
+            setLoading(true);
+            setRetryAttempt((attempt) => attempt + 1);
+          }}
+        >
+          {t("auth.verificationRetry")}
+        </M3Button>
+      )}
     </AuthPageCard>
   );
 }

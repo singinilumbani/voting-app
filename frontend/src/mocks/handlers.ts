@@ -787,8 +787,12 @@ export const handlers: RequestHandler[] = [
       const url = new URL(request.url);
       const search = url.searchParams.get("search")?.toLowerCase() ?? "";
       const dispatchStatus = url.searchParams.get("dispatchStatus");
+      const hasVoted = url.searchParams.get("hasVoted");
       const page = Number(url.searchParams.get("page") ?? 1);
-      const pageSize = Number(url.searchParams.get("pageSize") ?? 25);
+      const pageSize = Math.min(
+        200,
+        Math.max(1, Number(url.searchParams.get("pageSize") ?? 50)),
+      );
       const all = mockRoster.get(stationId) ?? [];
       const filtered = all.filter((member) => {
         const matchesSearch =
@@ -798,7 +802,10 @@ export const handlers: RequestHandler[] = [
             .includes(search);
         const matchesStatus =
           !dispatchStatus || member.dispatchStatus === dispatchStatus;
-        return matchesSearch && matchesStatus;
+        const matchesVoted =
+          hasVoted === null ||
+          member.hasVoted === (hasVoted.toLowerCase() === "true");
+        return matchesSearch && matchesStatus && matchesVoted;
       });
       const counts = {
         total: all.length,
@@ -806,6 +813,7 @@ export const handlers: RequestHandler[] = [
         queued: all.filter((member) => member.dispatchStatus === "QUEUED").length,
         sent: all.filter((member) => member.dispatchStatus === "SENT").length,
         failed: all.filter((member) => member.dispatchStatus === "FAILED").length,
+        voted: all.filter((member) => member.hasVoted).length,
       };
       const start = (page - 1) * pageSize;
       return HttpResponse.json({

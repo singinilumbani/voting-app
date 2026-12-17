@@ -1,7 +1,7 @@
 {
   "openStation": {
-    "id": "f293ff59-492e-4969-b1db-90c7ed9766ef",
-    "publicId": "4a7325348368f779e7c075c28d8ce8ca",
+    "id": "6606c99a-050c-43f8-a78b-8d844dfcf669",
+    "publicId": "0019f30432172515a2547a13284f1b9b",
     "mode": "Open (Mode B)",
     "status": "OPEN",
     "source": "local API"
@@ -15,8 +15,8 @@
     "email": "msiyawanthu+ui3-mxq21xu673f88c@gmail.com"
   },
   "restrictedStation": {
-    "id": "f6639b63-6ce0-459d-aeca-9e519bff54c9",
-    "publicId": "0977aa1f23f9864f2802b2b3aa0fd894",
+    "id": "079b564d-13a5-45a1-a32c-0fb778c9af5f",
+    "publicId": "db90e304a246e0b4acbfb3179a6df32f",
     "mode": "Restricted (Mode A)",
     "status": "OPEN",
     "source": "local API",

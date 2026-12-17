@@ -207,6 +207,7 @@ export const rosterResponseSchema = z.object({
     queued: z.number().int().nonnegative(),
     sent: z.number().int().nonnegative(),
     failed: z.number().int().nonnegative(),
+    voted: z.number().int().nonnegative(),
   }),
   total: z.number().int().nonnegative(),
   page: z.number().int().positive(),
@@ -250,7 +251,7 @@ export const resendResponseSchema = z.object({
   status: z.literal("QUEUED"),
 });
 export const uploadSignatureSchema = z.object({
-  cloudName: z.string().min(1),
+  cloudName: z.string().min(1).optional(),
   apiKey: z.string().min(1),
   timestamp: z.number().int().positive(),
   signature: z.string().min(1),

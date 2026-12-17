@@ -97,6 +97,8 @@
     "verificationPendingTitle": "Verify your email address",
     "verificationPendingDescription": "Check your inbox for the verification link to finish creating your account.",
     "verificationChecking": "Checking your verification link.",
+    "verificationRetryDescription": "We could not verify your email right now. Check your connection and try again.",
+    "verificationRetry": "Try again",
     "verificationResend": "Resend verification email",
     "verificationResendUnavailable": "Resending is not available yet. Use the link in your email or contact support.",
     "verificationResendSent": "If an account matches, a new verification email has been sent.",
@@ -623,6 +625,7 @@
     },
     "host_auth": {
       "email_verified": "Your email address has been verified.",
+      "verification_email_sent_if_exists": "If an account matches that email, a verification link has been sent.",
       "password_changed": "Your password has been changed.",
       "password_reset": "Your password has been reset.",
       "password_reset_if_exists": "If an account matches that email, a reset link has been sent."
@@ -740,6 +743,7 @@
     "countQueued": "{count} queued",
     "countSent": "{count} sent",
     "countFailed": "{count} failed",
+    "countVoted": "{count} voted",
     "search": "Search roster",
     "statusFilter": "Invitation status",
     "allStatuses": "All statuses",

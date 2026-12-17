@@ -12,6 +12,7 @@ vi.mock("@/lib/host/image-processing", () => ({
 
 let uploadStatuses: number[] = [];
 let sentBodies: FormData[] = [];
+let networkError = false;
 
 class MockXhr extends EventTarget {
   readonly upload = new EventTarget();
@@ -22,6 +23,10 @@ class MockXhr extends EventTarget {
 
   send(body?: Document | XMLHttpRequestBodyInit | null) {
     if (body instanceof FormData) sentBodies.push(body);
+    if (networkError) {
+      queueMicrotask(() => this.dispatchEvent(new Event("error")));
+      return;
+    }
     this.status = uploadStatuses.shift() ?? 200;
     this.responseText =
       this.status >= 200 && this.status < 300
@@ -63,6 +68,8 @@ function renderUploader(
 beforeEach(() => {
   uploadStatuses = [];
   sentBodies = [];
+  networkError = false;
+  vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "demo");
   vi.mocked(prepareSquareImage).mockResolvedValue(
     new Blob(["image"], { type: "image/jpeg" }),
   );
@@ -146,7 +153,7 @@ describe("ImageUploader", () => {
   it("shows an upload alert and retries after a Cloudinary failure", async () => {
     vi.stubEnv("NODE_ENV", "development");
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    uploadStatuses = [500, 200];
+    uploadStatuses = [400, 200];
     const onImageUrlChange = vi.fn();
     renderUploader(onImageUrlChange);
     fireEvent.change(screen.getByLabelText("Choose candidate image"), {
@@ -160,8 +167,9 @@ describe("ImageUploader", () => {
     expect(alert).toHaveTextContent(
       "The image could not be uploaded. Try again.",
     );
-    expect(consoleError).toHaveBeenCalledWith("Cloudinary upload failed", {
-      status: 500,
+    expect(consoleError).toHaveBeenCalledWith("[cloudinary-upload-failed]", {
+      stage: "cloudinary_response",
+      httpStatus: 400,
       message: "Upload preset not found",
     });
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain("test-key");
@@ -173,6 +181,28 @@ describe("ImageUploader", () => {
         "dev/staging/host-1/draft-1/candidate-1",
       ),
     );
+  });
+
+  it("logs network failures as a sanitized network stage", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    networkError = true;
+    renderUploader();
+
+    fireEvent.change(screen.getByLabelText("Choose candidate image"), {
+      target: {
+        files: [new File(["raw"], "candidate.png", { type: "image/png" })],
+      },
+    });
+
+    await screen.findByRole("dialog", { name: "Image upload failed" });
+    expect(consoleError).toHaveBeenCalledWith("[cloudinary-upload-failed]", {
+      stage: "network",
+      httpStatus: null,
+      message: "network_error",
+    });
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain("test-key");
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain("signature");
   });
 
   it("associates the group logo file input with its accessible label", () => {

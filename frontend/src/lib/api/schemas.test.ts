@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   analyticsSnapshotSchema,
   invitationStatusSchema,
+  rosterResponseSchema,
   uploadSignatureSchema,
 } from "./schemas";
 
@@ -151,5 +152,66 @@ describe("uploadSignatureSchema", () => {
       tags: "account_type,station_id",
       allowedFormats: "jpg,png,webp",
     });
+  });
+});
+
+describe("rosterResponseSchema", () => {
+  it.each([
+    {
+      name: "empty",
+      payload: {
+        members: [],
+        counts: { total: 0, notSent: 0, queued: 0, sent: 0, failed: 0, voted: 0 },
+        total: 0,
+        page: 1,
+        pageSize: 50,
+      },
+    },
+    {
+      name: "single page",
+      payload: {
+        members: [
+          {
+            id: "member-1",
+            firstName: "Mary",
+            lastName: "Phiri",
+            email: "mary@example.com",
+            dispatchStatus: "NOT_SENT",
+            hasVoted: false,
+          },
+        ],
+        counts: { total: 1, notSent: 1, queued: 0, sent: 0, failed: 0, voted: 0 },
+        total: 1,
+        page: 1,
+        pageSize: 50,
+      },
+    },
+    {
+      name: "multi page",
+      payload: {
+        members: [],
+        counts: { total: 125, notSent: 120, queued: 2, sent: 3, failed: 0, voted: 5 },
+        total: 125,
+        page: 3,
+        pageSize: 50,
+      },
+    },
+  ])("accepts documented $name pagination shape", ({ payload }) => {
+    expect(rosterResponseSchema.parse(payload)).toMatchObject(payload);
+  });
+
+  it("accepts filtered roster totals and voted counts", () => {
+    const parsed = rosterResponseSchema.parse({
+      members: [],
+      counts: { total: 4, notSent: 1, queued: 1, sent: 1, failed: 1, voted: 2 },
+      total: 4,
+      page: 1,
+      pageSize: 25,
+    });
+
+    expect(parsed.total).toBe(4);
+    expect(parsed.page).toBe(1);
+    expect(parsed.pageSize).toBe(25);
+    expect(parsed.counts.voted).toBe(2);
   });
 });

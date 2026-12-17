@@ -26,6 +26,7 @@ type RosterData = Readonly<{
     queued: number;
     sent: number;
     failed: number;
+    voted: number;
   };
   total: number;
   page: number;
@@ -170,6 +171,7 @@ export function RosterTable({
           <span>{t("roster.countQueued", { count: data.counts.queued })}</span>
           <span>{t("roster.countSent", { count: data.counts.sent })}</span>
           <span>{t("roster.countFailed", { count: data.counts.failed })}</span>
+          <span>{t("roster.countVoted", { count: data.counts.voted })}</span>
         </div>
       )}
       <div className="roster-filters">

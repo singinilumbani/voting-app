@@ -9,6 +9,7 @@ import { stationsApi } from "@/lib/api/stations";
 import { ApiError } from "@/lib/api/client";
 import { prepareSquareImage } from "@/lib/host/image-processing";
 import { cloudinaryImageUrl } from "@/lib/cloudinary-image";
+import { getPublicEnv } from "@/lib/env";
 
 const cloudinaryResponseSchema = z.object({
   public_id: z.string().min(1),
@@ -39,17 +40,58 @@ export type ImageUploaderProps = Readonly<{
 
 type CloudinarySignature = Awaited<ReturnType<typeof stationsApi.signUpload>>;
 
+function logCloudinaryFailure(
+  stage: "sign" | "network" | "cloudinary_response" | "missing_field",
+  httpStatus: number | null,
+  message: string,
+): void {
+  if (process.env.NODE_ENV !== "production") {
+    console.error("[cloudinary-upload-failed]", {
+      stage,
+      httpStatus,
+      message: message.slice(0, 500),
+    });
+  }
+}
+
 function uploadToCloudinary(
   signature: CloudinarySignature,
   blob: Blob,
   onProgress: (progress: number) => void,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
+    let cloudName = signature.cloudName;
+    if (!cloudName) {
+      try {
+        cloudName = getPublicEnv().NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+      } catch {
+        cloudName = undefined;
+      }
+    }
+    if (!cloudName) {
+      logCloudinaryFailure("missing_field", null, "cloud_name");
+      reject(new Error("station.image.uploadFailed"));
+      return;
+    }
+    if (
+      !signature.apiKey ||
+      !signature.signature ||
+      !signature.publicId ||
+      !signature.assetFolder ||
+      !signature.uploadPreset ||
+      !signature.allowedFormats ||
+      !signature.tags ||
+      signature.timestamp === undefined
+    ) {
+      logCloudinaryFailure("missing_field", null, "signed_parameter");
+      reject(new Error("station.image.uploadFailed"));
+      return;
+    }
     const request = new XMLHttpRequest();
     request.timeout = 30_000;
     request.open(
       "POST",
-      `https://api.cloudinary.com/v1_1/${encodeURIComponent(signature.cloudName)}/image/upload`,
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
     );
     request.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable) {
@@ -58,21 +100,23 @@ function uploadToCloudinary(
     });
     request.addEventListener("load", () => {
       if (request.status < 200 || request.status >= 300) {
-        if (process.env.NODE_ENV !== "production") {
-          let message: string | undefined;
-          try {
-            const parsed = cloudinaryErrorSchema.safeParse(
-              JSON.parse(request.responseText) as unknown,
-            );
-            message = parsed.success ? parsed.data.error?.message : undefined;
-          } catch {
-            message = undefined;
-          }
-          console.error("Cloudinary upload failed", {
-            status: request.status,
-            ...(message ? { message: message.slice(0, 500) } : {}),
-          });
+        let message = "cloudinary_http_error";
+        try {
+          const parsed = cloudinaryErrorSchema.safeParse(
+            JSON.parse(request.responseText) as unknown,
+          );
+          message =
+            parsed.success && parsed.data.error?.message
+              ? parsed.data.error.message
+              : "cloudinary_http_error";
+        } catch {
+          message = "invalid_json";
         }
+        logCloudinaryFailure(
+          "cloudinary_response",
+          request.status,
+          message,
+        );
         reject(new Error("station.image.uploadFailed"));
         return;
       }
@@ -80,22 +124,34 @@ function uploadToCloudinary(
       try {
         payload = JSON.parse(request.responseText);
       } catch {
+        logCloudinaryFailure(
+          "cloudinary_response",
+          request.status,
+          "invalid_json",
+        );
         reject(new Error("station.image.uploadFailed"));
         return;
       }
       const parsed = cloudinaryResponseSchema.safeParse(payload);
       if (!parsed.success) {
+        logCloudinaryFailure(
+          "cloudinary_response",
+          request.status,
+          "missing_public_id",
+        );
         reject(new Error("station.image.uploadFailed"));
         return;
       }
       resolve(parsed.data.public_id);
     });
-    request.addEventListener("error", () =>
-      reject(new Error("station.image.uploadFailed")),
-    );
-    request.addEventListener("timeout", () =>
-      reject(new Error("station.image.uploadFailed")),
-    );
+    request.addEventListener("error", () => {
+      logCloudinaryFailure("network", null, "network_error");
+      reject(new Error("station.image.uploadFailed"));
+    });
+    request.addEventListener("timeout", () => {
+      logCloudinaryFailure("network", null, "timeout");
+      reject(new Error("station.image.uploadFailed"));
+    });
 
     const body = new FormData();
     body.append("file", blob, "candidate.jpg");
@@ -183,6 +239,17 @@ export function ImageUploader({
           : blob;
       await uploadPrepared(resized, signature);
     } catch (error) {
+      if (process.env.NODE_ENV !== "production") {
+        logCloudinaryFailure(
+          "sign",
+          null,
+          error instanceof ApiError
+            ? error.key
+            : error instanceof Error
+              ? "sign_failed"
+              : "sign_failed",
+        );
+      }
       setFailure(
         error instanceof ApiError
           ? error.key
@@ -216,6 +283,17 @@ export function ImageUploader({
       setProgress(0);
       await uploadPrepared(blob, signature);
     } catch (error) {
+      if (process.env.NODE_ENV !== "production") {
+        logCloudinaryFailure(
+          "sign",
+          null,
+          error instanceof ApiError
+            ? error.key
+            : error instanceof Error
+              ? "sign_failed"
+              : "sign_failed",
+        );
+      }
       setFailure(
         error instanceof ApiError
           ? error.key

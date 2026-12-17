@@ -33,6 +33,8 @@ The machine-readable result is in [integration/ui-audit/.tmp/07-verification-res
 - **Restricted Roster OPEN:** PASS. Desktop and Mobile showed the lock explanation and OPEN badge. Direct roster write returned HTTP 403 with `errors.roster.locked`.
 - **Round 4 Restricted Roster DRAFT formula verification:** PASS. The 5-row fixture showed sanitized formula prefixes, translated missing-name and invalid-email reasons, and zero formula-prefixed export cells.
 - **Round 4 P1-4:** FAIL / NOT VERIFIED. The fresh verification link expired and redirected to `/verification-link-expired`; the account's verified state was not confirmed.
+- **Round 5 P1-4:** PASS. Backend confirmed `email_verified_at` and 0 stations. Desktop/Mobile icon was `72px`, Alabaster, opacity `0.6`, and FAB hidden.
+- **Round 5 Roster pagination:** PASS. HTTP 200 top-level `members/counts/total/page/pageSize`; zero Zod issues at both viewports.
 
 ## Round 2 Verification
 
