@@ -118,7 +118,7 @@ Station deletion and draft/category/candidate lifecycle do not create approval o
 
 | Method | Path | Request | Response |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/host/stations/:stationId/roster` | Query `search`, `dispatchStatus`, `hasVoted`, `page`, `pageSize` | Paginated members and counts |
+| `GET` | `/api/v1/host/stations/:stationId/roster` | Query `search`, `dispatchStatus`, `hasVoted`, `page` (default `1`), `pageSize` (default `50`, maximum `200`) | Paginated members and counts |
 | `POST` | `/api/v1/host/stations/:stationId/roster/import` | `{ rows: RosterRow[] }`, maximum 500 | `{ stored, invalid: [{ index, errors }] }` |
 | `POST` | `/api/v1/host/stations/:stationId/roster/members` | `{ firstName, lastName, email }` | `{ member }` |
 | `PATCH` | `/api/v1/host/stations/:stationId/roster/members/:memberId` | `{ firstName, lastName, email }` | `{ member }` |
@@ -126,6 +126,30 @@ Station deletion and draft/category/candidate lifecycle do not create approval o
 | `GET` | `/api/v1/host/stations/:stationId/roster/export.csv` | None | Safe CSV with names, email, dispatch status and has_voted |
 
 Roster writes return `403 errors.roster.locked` outside `DRAFT`. Public Poll stations return `409 errors.roster.notRestricted`.
+
+`GET /api/v1/host/stations/:stationId/roster` returns:
+
+```json
+{
+  "members": [],
+  "counts": {
+    "total": 0,
+    "notSent": 0,
+    "queued": 0,
+    "sent": 0,
+    "failed": 0,
+    "voted": 0
+  },
+  "total": 0,
+  "page": 1,
+  "pageSize": 50
+}
+```
+
+`members` contains only the current 1-based page; they never include voter tokens.
+`counts.total` and `total` count rows matching the current `search`,
+`dispatchStatus`, and `hasVoted` filters. The remaining `counts` values are
+the existing station-wide dispatch/voted totals.
 
 ## Invitations
 
@@ -166,8 +190,8 @@ When a station or member limit is reached, these endpoints return HTTP 429 with
 
 - DRAFT and host-owned
 - Request: `{ kind: "candidate_photo"|"host_branding", candidateUuid?, draftSessionId }`
-- Response includes `cloudName`, `apiKey`, `timestamp`, `signature`, `publicId`, `assetFolder`, `uploadPreset`, `overwrite`, `tags`, `allowedFormats`, and `maxBytes: 2097152`.
-- The browser upload must post `public_id`, `asset_folder`, `upload_preset`, `overwrite=true`, `tags=account_type,station_id`, `allowed_formats=jpg,png,webp`, `timestamp`, `api_key`, `signature`, and `file`. Signed parameters are `public_id`, `asset_folder`, `upload_preset`, `overwrite`, `tags`, `allowed_formats`, and `timestamp`; the signature excludes `file`, `cloud_name`, `resource_type`, and `api_key`.
+- Response includes `cloudName`, `apiKey`, `timestamp`, `signature`, `publicId`, `assetFolder`, `uploadPreset`, `overwrite: 1`, `tags`, `allowedFormats`, `maxBytes: 2097152`, and `constraints: { maxBytes: 2097152 }`.
+- The browser upload must post `public_id`, `asset_folder`, `upload_preset`, `overwrite=1`, `tags=account_type,station_id`, `allowed_formats=jpg,png,webp`, `timestamp`, `api_key`, `signature`, and `file`. Signed parameters are `public_id`, `asset_folder`, `upload_preset`, `overwrite`, `tags`, `allowed_formats`, and `timestamp`; the signature excludes `file`, `cloud_name`, `resource_type`, and `api_key`.
 
 `PUT /api/v1/host/stations/:stationId/logo`
 

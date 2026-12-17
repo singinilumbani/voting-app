@@ -16,7 +16,7 @@ const listSchema = z.object({
   dispatchStatus: z.enum(['NOT_SENT', 'QUEUED', 'SENT', 'FAILED']).optional(),
   hasVoted: z.enum(['true', 'false']).optional(),
   page: z.coerce.number().int().min(1).optional().default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).optional().default(25)
+  pageSize: z.coerce.number().int().min(1).max(200).optional().default(50)
 });
 
 export class RosterController {

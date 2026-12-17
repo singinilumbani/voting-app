@@ -6,12 +6,13 @@ export interface CloudinarySignature {
   publicId: string;
   assetFolder: string;
   uploadPreset: 'candidate_photo_signed' | 'host_branding_signed';
-  overwrite: boolean;
+  overwrite: number;
   tags: string;
   allowedFormats: string;
   timestamp: number;
   signature: string;
   maxBytes: number;
+  constraints: { maxBytes: number };
   cloudName: string;
   apiKey: string;
 }
@@ -90,12 +91,13 @@ export class CloudinaryService {
       publicId,
       assetFolder,
       uploadPreset,
-      overwrite: true,
+      overwrite: 1,
       tags: 'account_type,station_id',
       allowedFormats: 'jpg,png,webp',
       timestamp,
       signature,
       maxBytes: 2_097_152,
+      constraints: { maxBytes: 2_097_152 },
       cloudName: this.config.cloudinaryCloudName,
       apiKey: this.config.cloudinaryApiKey
     };

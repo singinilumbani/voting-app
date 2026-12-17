@@ -103,6 +103,7 @@ Generated from `src/shared/messages.ts` and throw-site string scans.
 | `status.host_auth.password_changed` | 200 | See use-site scan | none |
 | `status.host_auth.password_reset` | 200 | See use-site scan | none |
 | `status.host_auth.password_reset_if_exists` | 200 | See use-site scan | none |
+| `status.host_auth.verification_email_sent_if_exists` | 200 | See use-site scan | none |
 | `status.station.archived` | 200 | See use-site scan | none |
 | `status.station.cancelled` | 200 | See use-site scan | none |
 | `status.station.closed` | 200 | See use-site scan | none |

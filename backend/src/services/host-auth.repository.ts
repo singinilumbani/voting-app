@@ -52,6 +52,9 @@ export interface HostAuthRepositoryPort {
     tokenHash: string,
     now: Date
   ): Promise<{ token: VerificationTokenRecord; user: UserRecord } | undefined>;
+  findUsedVerificationTokenWithUser(
+    tokenHash: string
+  ): Promise<{ token: VerificationTokenRecord; user: UserRecord } | undefined>;
   markVerificationTokenUsed(id: string, now: Date): Promise<VerificationTokenRecord | undefined>;
   deleteVerificationTokensForUser(userId: string): Promise<void>;
   deleteSessionsForUser(userId: string): Promise<void>;

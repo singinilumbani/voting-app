@@ -36,14 +36,22 @@ export class RosterService {
     }
   ) {
     await this.requireOwnedRestricted(hostId, stationId);
-    return this.repository.list(
+    const effectivePageSize = Math.min(200, Math.max(1, input.pageSize));
+    const effectivePage = Math.max(1, input.page);
+    const result = await this.repository.list(
       stationId,
       input.search ?? '',
       input.dispatchStatus,
       input.hasVoted,
-      input.page,
-      input.pageSize
+      effectivePage,
+      effectivePageSize
     );
+    return {
+      ...result,
+      total: result.total,
+      page: effectivePage,
+      pageSize: effectivePageSize
+    };
   }
 
   async import(hostId: string, stationId: string, rows: RosterRowInput[]) {

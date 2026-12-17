@@ -132,7 +132,7 @@ export class RosterRepository extends BaseRepository {
       hasVoted === undefined ? undefined : eq(registeredVoters.hasVoted, hasVoted)
     ].filter((item): item is NonNullable<typeof item> => item !== undefined);
 
-    const [members, totals] = await Promise.all([
+    const [members, totals, filteredTotals] = await Promise.all([
       this.db
         .select()
         .from(registeredVoters)
@@ -150,10 +150,30 @@ export class RosterRepository extends BaseRepository {
           voted: sql<number>`count(*) filter (where ${registeredVoters.hasVoted})::int`
         })
         .from(registeredVoters)
-        .where(eq(registeredVoters.pollingStationId, stationId))
+        .where(eq(registeredVoters.pollingStationId, stationId)),
+      this.db
+        .select({ total: count() })
+        .from(registeredVoters)
+        .where(and(...where))
+        .then((rows) => rows[0]?.total ?? 0)
     ]);
 
-    return { members, counts: totals[0] };
+    const counts = totals[0] ?? {
+      total: 0,
+      notSent: 0,
+      queued: 0,
+      sent: 0,
+      failed: 0,
+      voted: 0
+    };
+    counts.total = filteredTotals;
+    return {
+      members,
+      counts,
+      total: counts.total,
+      page,
+      pageSize
+    };
   }
 
   listAllForCsv(stationId: string) {

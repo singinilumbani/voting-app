@@ -355,12 +355,17 @@ export class HostAuthService {
     const now = this.now();
     const verified = await this.repository.withTransaction(async (repository) => {
       const record = await repository.findVerificationTokenWithUser(tokenHash, now);
+      if (!record) {
+        const used = await repository.findUsedVerificationTokenWithUser(tokenHash);
+        if (used && used.user.emailVerifiedAt !== null) return true;
+        return false;
+      }
       if (
-        !record ||
         !constantTimeEqual(record.token.tokenHash, tokenHash) ||
         !(await repository.markVerificationTokenUsed(record.token.id, now))
       ) {
-        return false;
+        const used = await repository.findUsedVerificationTokenWithUser(tokenHash);
+        return Boolean(used && used.user.emailVerifiedAt !== null);
       }
       const user = await repository.updateUser(record.user.id, { emailVerifiedAt: now });
       if (!user) {
@@ -580,10 +585,8 @@ function decodeOpaqueToken(token: string): Uint8Array | undefined {
       ? bytes
       : undefined;
   } catch (error) {
-    if (error instanceof TypeError) {
-      return undefined;
-    }
-    throw error;
+    void error;
+    return undefined;
   }
 }
 

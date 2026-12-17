@@ -31,11 +31,12 @@ describe('CloudinaryService', () => {
       'voting-app/dev/staging/host-1/draft-1/'
     );
     expect(result.uploadPreset).toBe('candidate_photo_signed');
-    expect(result.overwrite).toBe(true);
+    expect(result.overwrite).toBe(1);
     expect(result.tags).toBe('account_type,station_id');
     expect(result.allowedFormats).toBe('jpg,png,webp');
     expect(result.signature).toMatch(/^[0-9a-f]{40}$/u);
     expect(result.maxBytes).toBe(2_097_152);
+    expect(result.constraints).toEqual({ maxBytes: 2_097_152 });
   });
 
   it('rejects staging public IDs owned by another host', () => {

@@ -199,6 +199,38 @@ describe('HostAuthService', () => {
     const login = await context.service.login('hostone', validSignup.password, '192.0.2.20');
     expect(login.sessionToken).toMatch(/^[A-Za-z0-9_-]{43}$/u);
   });
+
+  it('rejects wrong and expired verification tokens and accepts double submission idempotently', async () => {
+    const context = createContext(true);
+    await context.service.signup(validSignup);
+    const link = new URL(context.email.messages[0]?.link ?? '');
+    const token = link.searchParams.get('token') ?? '';
+
+    await expect(context.service.verifyEmail('not-valid')).rejects.toMatchObject({
+      key: 'errors.host_auth.verification_token_invalid'
+    });
+    await expect(context.service.verifyEmail('A'.repeat(43))).rejects.toMatchObject({
+      key: 'errors.host_auth.verification_token_invalid'
+    });
+
+    await expect(context.service.verifyEmail(token)).resolves.toBeUndefined();
+    await expect(context.service.verifyEmail(token)).resolves.toBeUndefined();
+
+    const expiredContext = createContext(true);
+    await expiredContext.service.signup(validSignup);
+    const expiredLink = new URL(expiredContext.email.messages[0]?.link ?? '');
+    const expiredToken = expiredLink.searchParams.get('token') ?? '';
+    const stored = [...expiredContext.verificationTokens.values()][0];
+    if (stored) {
+      expiredContext.verificationTokens.set(stored.id, {
+        ...stored,
+        expiresAt: new Date(fixedNow.getTime() - 1)
+      });
+    }
+    await expect(expiredContext.service.verifyEmail(expiredToken)).rejects.toMatchObject({
+      key: 'errors.host_auth.verification_token_invalid'
+    });
+  });
 });
 
 function createContext(enableEmailVerification: boolean, hashIterations = 1_000) {
@@ -349,6 +381,13 @@ function createContext(enableEmailVerification: boolean, hashIterations = 1_000)
     },
     async findVerificationTokenWithUser(tokenHash, currentTime) {
       const token = await repository.findUsableVerificationToken(tokenHash, currentTime);
+      const user = token ? usersById.get(token.userId) : undefined;
+      return token && user ? { token, user } : undefined;
+    },
+    async findUsedVerificationTokenWithUser(tokenHash) {
+      const token = [...verificationTokens.values()].find(
+        (item) => item.tokenHash === tokenHash && item.usedAt !== null
+      );
       const user = token ? usersById.get(token.userId) : undefined;
       return token && user ? { token, user } : undefined;
     },

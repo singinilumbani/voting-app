@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, ne } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { BaseRepository } from '../db/base.repository.js';
 import type { DbClient, DatabaseExecutor } from '../db/client.js';
 import {
@@ -177,6 +177,21 @@ export class HostAuthRepository extends BaseRepository implements HostAuthReposi
           eq(emailVerificationTokens.tokenHash, tokenHash),
           gt(emailVerificationTokens.expiresAt, now),
           isNull(emailVerificationTokens.usedAt)
+        )
+      )
+      .limit(1);
+    return record;
+  }
+
+  async findUsedVerificationTokenWithUser(tokenHash: string) {
+    const [record] = await this.db
+      .select({ token: emailVerificationTokens, user: users })
+      .from(emailVerificationTokens)
+      .innerJoin(users, eq(emailVerificationTokens.userId, users.id))
+      .where(
+        and(
+          eq(emailVerificationTokens.tokenHash, tokenHash),
+          isNotNull(emailVerificationTokens.usedAt)
         )
       )
       .limit(1);

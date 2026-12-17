@@ -60,6 +60,51 @@ function makeService(repository: RosterRepository, max = 2500) {
 }
 
 describe('RosterService', () => {
+  it('returns pagination fields and filtered counts for empty and multi-page lists', async () => {
+    const { repository } = makeRepository({
+      list: async (
+        _stationId: string,
+        _search: string,
+        _dispatchStatus: string | undefined,
+        _hasVoted: boolean | undefined,
+        page: number,
+        pageSize: number
+      ) => ({
+        members: [],
+        counts: { total: 3, notSent: 1, queued: 1, sent: 1, failed: 0, voted: 1 },
+        total: 3,
+        page,
+        pageSize
+      })
+    });
+    const result = await makeService(repository).list('host', 'station', {
+      search: '',
+      page: 2,
+      pageSize: 50
+    });
+    expect(result).toMatchObject({
+      total: 3,
+      page: 2,
+      pageSize: 50,
+      counts: {
+        total: 3,
+        notSent: 1,
+        queued: 1,
+        sent: 1,
+        failed: 0,
+        voted: 1
+      }
+    });
+    expect(result.members).toEqual([]);
+
+    const single = await makeService(repository).list('host', 'station', {
+      search: 'Mary',
+      page: 1,
+      pageSize: 200
+    });
+    expect(single.pageSize).toBe(200);
+    expect(single.page).toBe(1);
+  });
   it('strips formula prefixes during import, add and edit', async () => {
     const { repository, members } = makeRepository();
     const service = makeService(repository);
