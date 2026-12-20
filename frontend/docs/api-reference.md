@@ -234,12 +234,27 @@ Cloudinary API secret. For the response above, the signed keys are
 - Request: `{ stagingPublicId }`
 - Response: `{ station }`
 
-Candidate and logo promotion store public IDs only. The frontend constructs:
+Candidate and logo promotion store public IDs only (`cloudinaryPublicId` /
+`logoPublicId`). The backend never returns a `res.cloudinary.com` delivery URL;
+the frontend constructs delivery URLs from `cloudName`, the stored public ID,
+and an allowlisted named transformation. Named transformations must use the
+`t_` prefix:
 
-`https://res.cloudinary.com/<cloudName>/image/upload/<named-transformation>/<publicId>`
+`https://res.cloudinary.com/<cloudName>/image/upload/t_<named-transformation>/v<version>/<publicId>`
 
-- `ballot_card_thumb`: `c_fill,g_face,w_320,h_320,f_auto,q_auto:eco`
-- `ballot_card_placeholder`: `e_blur:1000,q_1,w_40`
+The `v<version>` segment is optional:
+
+`https://res.cloudinary.com/<cloudName>/image/upload/t_<named-transformation>/<publicId>`
+
+- `t_ballot_card_thumb`: `c_fill,g_face,w_320,h_320,f_auto,q_auto:eco`
+- `t_ballot_card_placeholder`: `e_blur:1000,q_1,w_40`
+
+Do not emit a bare transformation name
+(`.../image/upload/ballot_card_thumb/...`), an empty transformation segment
+(`.../image/upload//...`), or an untransformed original URL
+(`.../image/upload/<publicId>`). With Strict Transformations enabled, only
+allowlisted named transformations are delivered; other forms return HTTP 401.
+The same rule applies to group logo public IDs.
 
 Staging assets older than 48 hours are purged daily. Election prefix purge is attempted for retention, DRAFT station deletion and account deletion; failure does not block database deletion and retries on a later run.
 

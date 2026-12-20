@@ -80,6 +80,10 @@ describe('CloudinaryService', () => {
     expect(typeof responseBody.overwrite).toBe('boolean');
     expect(responseBody).not.toHaveProperty('apiSecret');
     expect(responseBody).not.toHaveProperty('api_secret');
+    expect(responseBody).not.toHaveProperty('url');
+    expect(responseBody).not.toHaveProperty('secure_url');
+    expect(responseBody).not.toHaveProperty('secureUrl');
+    expect(JSON.stringify(responseBody)).not.toContain('res.cloudinary.com');
   });
 
   it('rejects staging public IDs owned by another host', () => {

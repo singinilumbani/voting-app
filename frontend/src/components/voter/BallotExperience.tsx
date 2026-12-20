@@ -68,6 +68,7 @@ export function CandidateCard({
       {imageUrl && placeholderUrl ? (
         <span
           className="voter-candidate__image"
+          data-testid="candidate-image-layer"
           style={{
             backgroundImage: `url(${placeholderUrl})`,
             backgroundSize: "cover",

@@ -27,5 +27,16 @@
   "p14Host": {
     "username": "uip140f2b23db82",
     "emailAliasDomain": "gmail"
+  },
+  "r7Host": {
+    "username": "uir7auditmxwaxe6dfo",
+    "email": "msiyawanthu+ui-audit-r7-mxwaxe6dfo@gmail.com"
+  },
+  "r7OpenStation": {
+    "id": "a8e7073d-ed88-4114-b0d5-0ae6c2ade390",
+    "publicId": "218890b1614d12cbc5190d8006638692",
+    "mode": "Open (Mode B)",
+    "status": "OPEN",
+    "source": "local API"
   }
 }

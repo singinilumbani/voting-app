@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { votingApi } from "@/lib/api/voting";
 import { ApiError } from "@/lib/api/client";
@@ -133,11 +135,11 @@ describe("BallotExperience", () => {
     const image = screen.getByRole("img", { name: "Candidate" });
     expect(image).toHaveAttribute(
       "data-src",
-      "https://res.cloudinary.com/demo/image/upload/ballot_card_thumb/dev/elections/host/station/candidates/candidate-a",
+      "https://res.cloudinary.com/demo/image/upload/t_ballot_card_thumb/dev/elections/host/station/candidates/candidate-a",
     );
     const imageContainer = image.parentElement;
     expect(imageContainer?.getAttribute("style")).toContain(
-      "ballot_card_placeholder",
+      "t_ballot_card_placeholder",
     );
     fireEvent.click(screen.getByRole("button", { name: /Candidate A/ }));
     expect(
@@ -145,6 +147,71 @@ describe("BallotExperience", () => {
         ".voter-candidate__check",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("moves the selected blur class between candidate cards", () => {
+    vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "demo");
+    const imageBallot = [
+      {
+        ...ballot[0]!,
+        candidates: [
+          {
+            id: "candidate-a",
+            name: "Candidate A",
+            imagePublicId: "dev/elections/host/station/candidates/candidate-a",
+          },
+          {
+            id: "candidate-b",
+            name: "Candidate B",
+            imagePublicId: "dev/elections/host/station/candidates/candidate-b",
+          },
+        ],
+      },
+    ];
+    render(
+      <BallotExperience
+        publicId="station-one"
+        station={station}
+        ballot={imageBallot}
+        ballotSession="session"
+        expiresAt="2099-11-24T22:00:00.000Z"
+      />,
+    );
+
+    const cardA = screen.getByRole("button", { name: /Candidate A/ });
+    const cardB = screen.getByRole("button", { name: /Candidate B/ });
+    expect(cardA).not.toHaveClass("voter-candidate--selected");
+    expect(cardB).not.toHaveClass("voter-candidate--selected");
+    expect(within(cardA).getByTestId("candidate-image-layer")).toBeInTheDocument();
+    expect(within(cardB).getByTestId("candidate-image-layer")).toBeInTheDocument();
+
+    fireEvent.click(cardA);
+    expect(cardA).toHaveClass("voter-candidate--selected");
+    expect(cardB).not.toHaveClass("voter-candidate--selected");
+    expect(cardA.querySelector(".voter-candidate__check")).toBeInTheDocument();
+    expect(cardB.querySelector(".voter-candidate__check")).not.toBeInTheDocument();
+
+    fireEvent.click(cardB);
+    expect(cardA).not.toHaveClass("voter-candidate--selected");
+    expect(cardB).toHaveClass("voter-candidate--selected");
+    expect(cardA.querySelector(".voter-candidate__check")).not.toBeInTheDocument();
+    expect(cardB.querySelector(".voter-candidate__check")).toBeInTheDocument();
+  });
+
+  it("ships a static non-zero blur rule for the selected image layer", async () => {
+    const stylesheet = await readFile(
+      resolve(process.cwd(), "src/styles/globals.css"),
+      "utf8",
+    );
+    const selectedRule = stylesheet.match(
+      /\.voter-candidate--selected \.voter-candidate__image\s*\{([^}]+)\}/,
+    )?.[1];
+    expect(selectedRule).toContain("filter: blur(2px)");
+    expect(selectedRule).not.toContain("blur(0");
+
+    expect(stylesheet).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.voter-candidate__image\s*\{[^}]*transition:\s*none;/,
+    );
   });
 
   it("opens review, supports edit, and clears the draft after submission", async () => {

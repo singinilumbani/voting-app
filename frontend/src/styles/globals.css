@@ -2033,13 +2033,15 @@ button {
   overflow: hidden;
   place-items: center;
   background: var(--color-surface-level-2);
-}
-
-.voter-candidate__image img {
   transition: filter var(--transition-duration-short) var(--ease-standard);
 }
 
-.voter-candidate--selected .voter-candidate__image img {
+/*
+ * Blur the whole image layer (foreground <img> and placeholder background) so
+ * the selected state is visible even while a remote photo is still loading or
+ * fails to load. The checkmark overlay is a sibling and stays crisp.
+ */
+.voter-candidate--selected .voter-candidate__image {
   filter: blur(2px);
 }
 
@@ -2185,7 +2187,7 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .voter-candidate__image img {
+  .voter-candidate__image {
     transition: none;
   }
 }

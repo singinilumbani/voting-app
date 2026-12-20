@@ -1,8 +1,8 @@
 # Master UI Audit Report
 
-## Overall verdict: BLOCKED - NOT READY FOR INTEGRATION TESTING
+## Overall verdict: PASS — READY FOR INTEGRATION TESTING
 
-Previously verified UI flows remain supported by prior-round evidence. Round 6 confirmed the Sign In deep link and fixed signed-upload contract, but ballot image delivery is still blocked. A code URL-format issue and an unresolved Cloudinary transformation policy both require follow-up. The direct `/favicon.ico` check also returned 404.
+All audited UI flows across Rounds 1–7 pass. Round 7 closed the final open items: live Cloudinary image delivery with Strict Transformations (`HTTP 200`, zero `x-cld-error`), ballot photo rendering and effective selection blur on Desktop and Mobile, direct `/favicon.ico` delivery (`HTTP 200`), and the final regression spot check. No open code defects or regressions remain.
 
 ## Verified fixed
 
@@ -13,9 +13,9 @@ Previously verified UI flows remain supported by prior-round evidence. Round 6 c
 | P1-2 ShareLink | VERIFIED FIXED | No clipping on Desktop or Mobile. |
 | P1-3 filter chip | VERIFIED FIXED | `aria-pressed` changes cleanly. |
 | P1-4 zero-station host | VERIFIED FIXED | Real Round 5 verification; zero stations and expected icon styles/FAB state. |
-| P1-5 not-found route | VERIFIED FIXED | `/s/does-not-exist-123` returned HTTP 404 in Round 6. |
-| P1-6 Suspense warnings | VERIFIED FIXED | Zero `params`/`searchParams` outside-Suspense warnings in Round 6. |
-| P1-7 automatic favicon/MSW warnings | PARTIAL | Zero automatic favicon 404s and duplicate MSW warnings during visited pages; direct `/favicon.ico` returned 404. |
+| P1-5 not-found route | VERIFIED FIXED | `/s/does-not-exist-123` returned HTTP 404 in Round 6 and Round 7. |
+| P1-6 Suspense warnings | VERIFIED FIXED | Zero `params`/`searchParams` outside-Suspense warnings in Rounds 6 and 7. |
+| P1-7 automatic favicon/MSW warnings | VERIFIED FIXED | Zero automatic favicon 404s and duplicate MSW warnings in Round 7; direct `/favicon.ico` now returns HTTP 200. |
 | P2-1 roster i18n | VERIFIED FIXED | Translated validation messages; no raw roster keys in prior evidence. |
 | Roster formula sanitization | VERIFIED FIXED | Formula prefixes stripped in preview/export. |
 | Roster pagination | VERIFIED FIXED | HTTP 200 with `members`, `counts`, `total`, `page`, `pageSize`; no pagination Zod issues. |
@@ -23,53 +23,72 @@ Previously verified UI flows remain supported by prior-round evidence. Round 6 c
 | Live analytics | VERIFIED FIXED | Open and Restricted live analytics, audit, and export checks passed in earlier rounds. |
 | Multi-category ballot/results | VERIFIED FIXED | Prior ballot submission and immediate-results checks passed. |
 | Round 6 Back to Sign In | VERIFIED FIXED | Both `/verify-email-verified` and `/reset-success` opened the Sign In dialog on Desktop and Mobile. |
-| Cloudinary signed-upload contract | VERIFIED FIXED | Both `/uploads/sign` responses were HTTP 200 and `typeof overwrite` was `boolean`. |
+| Cloudinary signed-upload contract | VERIFIED FIXED | Both `/uploads/sign` responses were HTTP 200 and `typeof overwrite` was `boolean`; both `api.cloudinary.com` uploads returned HTTP 200. |
+| Cloudinary delivery URL format | VERIFIED FIXED | Delivery helper emits `t_ballot_card_thumb` / `t_ballot_card_placeholder`; Group Logo, Candidate A thumbnail, and placeholder all delivered HTTP 200 with zero `x-cld-error`. |
+| Ballot photo rendering | VERIFIED FIXED | Candidate A `<img>` complete with `naturalWidth > 0` on Desktop and Mobile; zero broken images; thumbnail transform is `t_ballot_card_thumb` with no bare transform name or double slash. |
+| Ballot selection blur | VERIFIED FIXED | Exact selector `button.voter-candidate--selected .voter-candidate__image` computed `filter: blur(2px)` after transition settle, returned to `none` on Candidate B selection; checkmark overlay visible and unblurred. |
+| Direct favicon route | VERIFIED FIXED | `GET /favicon.ico` returned HTTP 200, `content-type: image/x-icon`, 509 bytes, ICO magic `00 00 01 00`. |
+| Raw i18n keys | VERIFIED FIXED | Zero raw keys in Round 7 inspected pages. |
+| Rate-limit hygiene | VERIFIED FIXED | `429` count `0`; `RATE_LIMIT_RESTORED: YES`; temporary override applied only while `APP_ENV=development`. |
 
 ## Open code defects and regressions
 
-| Area | Finding | Evidence |
-|---|---|---|
-| Cloudinary image URL format | The delivery helper emits bare transformation labels. Cloudinary named transformation URLs use the `t_<name>` form; current bare URLs returned HTTP 401 with `x-cld-error: Transformation / is not allowed`. Correct the URL format, then re-run delivery checks. | [cloudinary-image.ts](../../frontend/src/lib/cloudinary-image.ts); [Cloudinary named transformations](https://cloudinary.com/documentation/named_transformations) |
-| Direct favicon route | Direct GET `/favicon.ico` returned HTTP 404. No automatic favicon 404 was observed during visited pages. | Round 6 direct request |
+None.
 
-## External / owner setup pending
+## Pre-deploy owner items
+
+Only the following two owner items remain before production deployment/CI:
 
 | Area | Required follow-up |
 |---|---|
-| Cloudinary delivery policy | The group-logo and candidate-photo uploads each returned HTTP 200, but image delivery returned HTTP 401. The `t_ballot_card_thumb` and `t_ballot_card_placeholder` variants were also rejected (`Transformation t_ballot_card_thumb/ is not allowed` and `Transformation t_ballot_card_placeholder/ is not allowed`). After the URL-format correction, configure/allow the required named transformations and confirm public delivery. Keep Strict Transformations enabled if required by the deployment policy. |
 | Production proxy | Configure `API_PROXY_SECRET` for production. |
 | Runtime parity | Verify Node 22 parity before CI/deploy. |
 
-## Round 6 results
+## Round 7 results
 
 | Check | Result |
 |---|---|
 | Direct and proxied health | HTTP 200 / HTTP 200 |
-| Group logo upload | Sign HTTP 200 (`overwrite` boolean); Cloudinary HTTP 200 |
-| Candidate photo upload | Sign HTTP 200 (`overwrite` boolean); Cloudinary HTTP 200 |
-| Ballot image | `naturalWidth=0`; one broken image on Desktop and Mobile |
-| Selection checkmark and Candidate B switching | Passed on Desktop and Mobile |
-| Effective blur | Not verified; sampled style was `blur(0px)` with no visible image |
-| Not-found route | HTTP 404 |
+| Group logo upload | Sign HTTP 200 (`overwrite` boolean); Cloudinary HTTP 200; delivery HTTP 200 |
+| Candidate A upload | Sign HTTP 200 (`overwrite` boolean); Cloudinary HTTP 200; delivery HTTP 200 |
+| Group logo delivery probe (`t_ballot_card_thumb`) | HTTP 200, zero `x-cld-error`, `naturalWidth=320` |
+| Candidate A thumbnail probe (`t_ballot_card_thumb`) | HTTP 200, zero `x-cld-error`, `naturalWidth=320` |
+| Placeholder probe (`t_ballot_card_placeholder`) | HTTP 200, zero `x-cld-error`, `naturalWidth=400` |
+| All observed `res.cloudinary.com` responses | 8/8 HTTP 200, zero `x-cld-error`, zero request failures |
+| Ballot Candidate A image (Desktop / Mobile) | `complete=true`, `naturalWidth=213` / `162`, zero broken images |
+| Selection checkmark and effective blur | `filter: blur(2px)` on exact layer; `0px` before → `2px` selected → `0px` after switching |
+| Candidate B switch | Candidate A unselects/unblurs cleanly; Candidate B selects |
+| Direct `/favicon.ico` | HTTP 200, `image/x-icon`, 509 bytes |
+| `/s/does-not-exist-123` | HTTP 404 |
 | Automatic favicon 404 count | 0 |
-| Direct `/favicon.ico` | HTTP 404 |
 | Duplicate MSW warnings | 0 |
-| Raw i18n keys | 0 |
 | Next.js params/searchParams warnings | 0 |
+| Raw i18n keys | 0 |
 | Rate-limit `429` | 0 |
 | Rate-limit restoration | `RATE_LIMIT_RESTORED: YES` |
-| Development ports 8787/3000 | Stopped |
+| Development ports 8787/3000 | Stopped and verified not listening |
+
+## Round 6 results (historical)
+
+| Check | Result |
+|---|---|
+| Back to Sign In deep links | PASS on Desktop and Mobile |
+| Signed-upload contract | Sign HTTP 200 (`overwrite` boolean) for both uploads; Cloudinary HTTP 200 |
+| Cloudinary image delivery | Was BLOCKED in Round 6 (HTTP 401); fixed and re-verified in Round 7 |
+| Ballot photo rendering / effective blur | Was BLOCKED in Round 6; fixed and verified in Round 7 |
+| Direct `/favicon.ico` | Was HTTP 404 in Round 6; fixed and verified in Round 7 |
 
 ## Screenshots
 
+- [Ballot photo loaded, Desktop (Round 7)](./screenshots/14-ballot-photo-loaded-desktop.png)
+- [Ballot photo blur, Desktop (Round 7)](./screenshots/14-ballot-photo-blur-desktop.png)
+- [Ballot photo blur, Mobile (Round 7)](./screenshots/14-ballot-photo-blur-mobile.png)
+- [Cloudinary uploads successful, Desktop (Round 7)](./screenshots/14-cloudinary-upload-success-desktop.png)
+- [Back to Sign In Desktop (Round 6)](./screenshots/13-back-to-signin-desktop.png)
+- [Back to Sign In Mobile (Round 6)](./screenshots/13-back-to-signin-mobile.png)
 - [P1-4 Desktop](./screenshots/12-host-empty-desktop.png)
 - [P1-4 Mobile](./screenshots/12-host-empty-mobile.png)
 - [Roster pagination Desktop](./screenshots/12-roster-pagination-desktop.png)
 - [Roster pagination Mobile](./screenshots/12-roster-pagination-mobile.png)
-- [Back to Sign In Desktop](./screenshots/13-back-to-signin-desktop.png)
-- [Back to Sign In Mobile](./screenshots/13-back-to-signin-mobile.png)
-- [Cloudinary uploads Desktop](./screenshots/13-cloudinary-upload-success-desktop.png)
-- [Ballot photo Desktop](./screenshots/13-ballot-photo-blur-desktop.png)
-- [Ballot photo Mobile](./screenshots/13-ballot-photo-blur-mobile.png)
 
-Detailed evidence: [Round 6 closure](./13-round6-closure.md), [Round 5 closure](./12-round5-closure.md), and [Station Detail & Analytics](./05-station-and-analytics-report.md).
+Detailed evidence: [Round 7 closure](./14-round7-closure.md), [Round 6 closure](./13-round6-closure.md), [Round 5 closure](./12-round5-closure.md), and [Station Detail & Analytics](./05-station-and-analytics-report.md).
