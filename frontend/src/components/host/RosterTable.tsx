@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n";
 import { stationsApi } from "@/lib/api/stations";
 import { ApiError } from "@/lib/api/client";
 import { sanitizeName, validateRosterRow } from "@/lib/shared/roster";
+import { RosterStatusBadge } from "./RosterStatusBadge";
 
 type Member = Readonly<{
   id: string;
@@ -226,9 +227,7 @@ export function RosterTable({
                 <td>{`${sanitizeName(member.firstName)} ${sanitizeName(member.lastName)}`}</td>
                 <td>{member.email}</td>
                 <td>
-                  <span className={`roster-status roster-status--${member.dispatchStatus.toLowerCase()}`}>
-                    {t(`roster.status.${member.dispatchStatus === "NOT_SENT" ? "notSent" : member.dispatchStatus.toLowerCase()}`)}
-                  </span>
+                  <RosterStatusBadge status={member.dispatchStatus} />
                 </td>
                 <td>{t(member.hasVoted ? "common.yes" : "common.no")}</td>
                 <td>

@@ -1769,6 +1769,46 @@ button {
   gap: 1rem;
 }
 
+.roster-import__help {
+  margin: 0;
+  color: color-mix(in srgb, var(--color-carbon) 75%, var(--color-platinum));
+  font-size: var(--text-label);
+}
+
+.roster-import__notice {
+  border-radius: var(--radius-medium);
+  padding: 0.5rem 0.75rem;
+  background: color-mix(
+    in srgb,
+    var(--color-pacific) 14%,
+    var(--color-platinum)
+  );
+  font-weight: 600;
+}
+
+.roster-saved {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-alabaster);
+  padding-top: 1rem;
+}
+
+.roster-saved__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.roster-saved__header h2 {
+  margin: 0;
+}
+
+.roster-saved__total {
+  font-size: var(--text-label);
+}
+
 .roster-table-wrap {
   max-width: 100%;
   overflow-x: auto;

@@ -525,6 +525,8 @@
       "locked": "The roster is locked.",
       "file_too_large": "The roster file is larger than 2 MB.",
       "unsupported_file": "Choose a CSV or XLSX roster file.",
+      "missing_columns": "Could not find required columns: {fields}.",
+      "duplicate_columns": "More than one column maps to: {fields}. Keep one column per field.",
       "validation": "Correct the highlighted roster rows.",
       "createFailed": "The roster member could not be saved.",
       "notConfigured": "Roster management is temporarily unavailable.",
@@ -719,6 +721,18 @@
   },
   "roster": {
     "uploadFile": "Upload roster CSV or XLSX",
+    "uploadHelp": "CSV or XLSX, up to 2 MB; .xls is not supported. Accepted columns: First Name, Last Name, Email or Email Address.",
+    "field": {
+      "firstName": "First Name",
+      "lastName": "Last Name",
+      "email": "Email (or Email Address)"
+    },
+    "savedTitle": "Saved roster",
+    "savedTable": "Saved roster members",
+    "savedEmpty": "No members saved yet.",
+    "savedLoading": "Loading saved roster.",
+    "refresh": "Refresh",
+    "addedConfirmation": "Added {email} to the roster.",
     "validationTable": "Roster validation",
     "summary": "{valid} valid, {invalid} invalid, {duplicates} duplicates",
     "firstName": "First Name",

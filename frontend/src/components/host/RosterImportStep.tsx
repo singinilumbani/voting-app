@@ -11,7 +11,8 @@ import {
   validateRosterRow,
   type RosterRow,
 } from "@/lib/shared/roster";
-import { parseRosterFile, MAX_ROSTER_FILE_BYTES } from "@/lib/roster/spreadsheet";
+import { parseRosterFile, MAX_ROSTER_FILE_BYTES, RosterSpreadsheetError, type RosterField } from "@/lib/roster/spreadsheet";
+import { SavedRosterPreview } from "./SavedRosterPreview";
 
 type ImportRow = RosterRow &
   Readonly<{
@@ -64,6 +65,12 @@ const validationMessageKeys: Readonly<Record<string, string>> = {
   DUPLICATE_EXISTING: "roster.reason.duplicate_existing",
 };
 
+const rosterFieldLabelKeys: Readonly<Record<RosterField, string>> = {
+  firstName: "roster.field.firstName",
+  lastName: "roster.field.lastName",
+  email: "roster.field.email",
+};
+
 function validationMessageKey(reason: string): string {
   return validationMessageKeys[reason] ?? "roster.reason.server_rejected";
 }
@@ -75,7 +82,11 @@ export function RosterImportStep({
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [chunkResults, setChunkResults] = useState<readonly ChunkResult[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | RosterSpreadsheetError | null>(
+    null,
+  );
+  const [notice, setNotice] = useState<string | null>(null);
+  const [savedRefresh, setSavedRefresh] = useState(0);
   const [individual, setIndividual] = useState<RosterRow>({
     firstName: "",
     lastName: "",
@@ -99,6 +110,7 @@ export function RosterImportStep({
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const parsed = await parseRosterFile(file);
       setRows(
@@ -112,7 +124,11 @@ export function RosterImportStep({
       setChunkResults([]);
     } catch (failure) {
       setError(
-        failure instanceof Error ? failure.message : "errors.roster.validation",
+        failure instanceof RosterSpreadsheetError
+          ? failure
+          : failure instanceof Error
+            ? failure.message
+            : "errors.roster.validation",
       );
     } finally {
       setBusy(false);
@@ -147,6 +163,7 @@ export function RosterImportStep({
       });
     setBusy(true);
     setError(null);
+    setNotice(null);
     setChunkResults([]);
     try {
       for (let index = 0; index < valid.length; index += 500) {
@@ -190,6 +207,7 @@ export function RosterImportStep({
       );
     } finally {
       setBusy(false);
+      setSavedRefresh((current) => current + 1);
     }
   }
 
@@ -205,9 +223,17 @@ export function RosterImportStep({
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
-      await stationsApi.addRosterMember(stationId, result.value);
+      const response = await stationsApi.addRosterMember(
+        stationId,
+        result.value,
+      );
       setIndividual({ firstName: "", lastName: "", email: "" });
+      setNotice(
+        t("roster.addedConfirmation", { email: response.member.email }),
+      );
+      setSavedRefresh((current) => current + 1);
     } catch (failure) {
       setError(
         failure instanceof ApiError ? failure.key : "errors.roster.createFailed",
@@ -219,7 +245,17 @@ export function RosterImportStep({
 
   return (
     <div className="roster-import">
-      {error && <M3Banner variant="error">{t(error)}</M3Banner>}
+      {error && (
+        <M3Banner variant="error">
+          {error instanceof RosterSpreadsheetError
+            ? t(error.message, {
+                fields: error.fields
+                  .map((field) => t(rosterFieldLabelKeys[field]))
+                  .join(", "),
+              })
+            : t(error)}
+        </M3Banner>
+      )}
       <label className="station-image-uploader__file">
         <span>{t("roster.uploadFile")}</span>
         <input
@@ -229,6 +265,7 @@ export function RosterImportStep({
           onChange={(event) => void handleFile(event)}
         />
       </label>
+      <p className="roster-import__help">{t("roster.uploadHelp")}</p>
       <p aria-live="polite">
         {t("roster.summary", {
           valid: validCount,
@@ -377,6 +414,12 @@ export function RosterImportStep({
           {t("roster.addIndividual")}
         </M3Button>
       </form>
+      {notice && (
+        <p className="roster-import__notice" role="status">
+          {notice}
+        </p>
+      )}
+      <SavedRosterPreview stationId={stationId} refreshKey={savedRefresh} />
     </div>
   );
 }

@@ -306,4 +306,93 @@ describe("RosterImportStep", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/roster\.reason(?:\.|\b)/)).not.toBeInTheDocument();
   });
+
+  it("shows a translated missing-column error instead of a silent zero-row summary", async () => {
+    render(<RosterImportStep stationId="station-1" />);
+    fireEvent.change(screen.getByLabelText("Upload roster CSV or XLSX"), {
+      target: {
+        files: [
+          new File(["Name,Phone\nMary,0999"], "unrecognized.csv", {
+            type: "text/csv",
+          }),
+        ],
+      },
+    });
+
+    expect(
+      await screen.findByText(
+        "Could not find required columns: First Name, Last Name, Email (or Email Address).",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/errors\.roster/)).not.toBeInTheDocument();
+  });
+
+  it("confirms a manual add and refreshes the saved roster preview", async () => {
+    const member = {
+      id: "member-1",
+      firstName: "Manual",
+      lastName: "Member",
+      email: "manual-r10@example.test",
+      dispatchStatus: "NOT_SENT" as const,
+      hasVoted: false,
+    };
+    const emptyRoster = {
+      members: [],
+      counts: {
+        total: 0,
+        notSent: 0,
+        queued: 0,
+        sent: 0,
+        failed: 0,
+        voted: 0,
+      },
+      total: 0,
+      page: 1,
+      pageSize: 5,
+    };
+    const roster = vi
+      .spyOn(stationsApi, "roster")
+      .mockResolvedValueOnce(emptyRoster)
+      .mockResolvedValueOnce({
+        ...emptyRoster,
+        members: [member],
+        counts: { ...emptyRoster.counts, total: 1, notSent: 1 },
+        total: 1,
+      });
+    const addMember = vi
+      .spyOn(stationsApi, "addRosterMember")
+      .mockResolvedValue({ member });
+
+    render(<RosterImportStep stationId="station-1" />);
+    expect(await screen.findByText("No members saved yet.")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "First Name" }), {
+      target: { value: "Manual" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Last Name" }), {
+      target: { value: "Member" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Email Address" }), {
+      target: { value: "manual-r10@example.test" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add Individual Member" }),
+    );
+
+    expect(
+      await screen.findByText("Added manual-r10@example.test to the roster."),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("table", { name: "Saved roster members" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("manual-r10@example.test").length).toBeGreaterThan(
+      0,
+    );
+    expect(addMember).toHaveBeenCalledWith("station-1", {
+      firstName: "Manual",
+      lastName: "Member",
+      email: "manual-r10@example.test",
+    });
+    expect(roster).toHaveBeenCalledTimes(2);
+  });
 });
