@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { authApi } from "@/lib/api/auth";
@@ -26,6 +26,7 @@ type AuthDialogProps = Readonly<{
 
 type AuthScreen = "signin" | "tier-choice" | "tier-notice" | "signup";
 type FormErrors = Readonly<Record<string, string>>;
+type RequestError = Readonly<{ screen: "signin" | "signup"; key: string }>;
 
 function isValidPassword(password: string): boolean {
   return (
@@ -72,13 +73,33 @@ export function AuthDialog({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [requestError, setRequestError] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState<RequestError | null>(null);
   const [loading, setLoading] = useState(false);
+  const wasOpen = useRef(open);
+
+  useEffect(() => {
+    if (!wasOpen.current && open) {
+      setScreen("signin");
+      setErrors({});
+      setRequestError(null);
+      setLoading(false);
+    }
+    wasOpen.current = open;
+  }, [open]);
+
+  function clearFeedback() {
+    setErrors({});
+    setRequestError(null);
+  }
+
+  function changeScreen(next: AuthScreen) {
+    clearFeedback();
+    setScreen(next);
+  }
 
   function resetForm() {
     setScreen("signin");
-    setErrors({});
-    setRequestError(null);
+    clearFeedback();
     setLoading(false);
   }
 
@@ -127,7 +148,10 @@ export function AuthDialog({
       close();
       onAuthenticated();
     } catch (error) {
-      setRequestError(translatedError(error, "errors.internal"));
+      setRequestError({
+        screen: "signin",
+        key: translatedError(error, "errors.internal"),
+      });
     } finally {
       setLoading(false);
     }
@@ -176,7 +200,10 @@ export function AuthDialog({
         onAuthenticated();
       }
     } catch (error) {
-      setRequestError(translatedError(error, "errors.internal"));
+      setRequestError({
+        screen: "signup",
+        key: translatedError(error, "errors.internal"),
+      });
     } finally {
       setLoading(false);
     }
@@ -196,7 +223,7 @@ export function AuthDialog({
       <M3Button
         variant="text"
         type="button"
-        onClick={() => setScreen("signin")}
+        onClick={() => changeScreen("signin")}
       >
         {t("auth.goBack")}
       </M3Button>
@@ -205,7 +232,7 @@ export function AuthDialog({
         <M3Button
           variant="text"
           type="button"
-          onClick={() => setScreen("tier-choice")}
+          onClick={() => changeScreen("tier-choice")}
         >
           {t("auth.goBack")}
         </M3Button>
@@ -213,7 +240,7 @@ export function AuthDialog({
           type="button"
           onClick={() => {
             setAccountType(noticeTier);
-            setScreen("signup");
+            changeScreen("signup");
           }}
         >
           {t("auth.understandContinue")}
@@ -224,7 +251,7 @@ export function AuthDialog({
         <M3Button
           variant="text"
           type="button"
-          onClick={() => setScreen("tier-choice")}
+          onClick={() => changeScreen("tier-choice")}
         >
           {t("auth.goBack")}
         </M3Button>
@@ -241,12 +268,8 @@ export function AuthDialog({
       title={title}
       className="auth-dialog"
       actions={actions}
+      focusKey={screen}
     >
-      {requestError && (
-        <p className="auth-error" role="alert">
-          {t(requestError)}
-        </p>
-      )}
       {screen === "signin" && (
         <form
           id={`${formId}-signin`}
@@ -254,10 +277,16 @@ export function AuthDialog({
           onSubmit={completeSignIn}
           noValidate
         >
+          {requestError?.screen === "signin" && (
+            <p className="auth-error" role="alert" aria-live="assertive">
+              {t(requestError.key)}
+            </p>
+          )}
           <M3TextField
             name="username"
             label={t("auth.username")}
             autoComplete="username"
+            onChange={() => setRequestError(null)}
             required
             error={errors.username}
           />
@@ -267,6 +296,7 @@ export function AuthDialog({
             autoComplete="current-password"
             showPasswordLabel={t("auth.showPassword")}
             hidePasswordLabel={t("auth.hidePassword")}
+            onChange={() => setRequestError(null)}
             required
             maxLength={PASSWORD_POLICY.maximumLength}
             error={errors.password}
@@ -279,7 +309,7 @@ export function AuthDialog({
             <button
               type="button"
               className="ui-link-button"
-              onClick={() => setScreen("tier-choice")}
+              onClick={() => changeScreen("tier-choice")}
             >
               {t("auth.signUp")}
             </button>
@@ -294,7 +324,7 @@ export function AuthDialog({
             aria-pressed={accountType === "TEMPORARY"}
             onClick={() => {
               setNoticeTier("TEMPORARY");
-              setScreen("tier-notice");
+              changeScreen("tier-notice");
             }}
           >
             <strong>{t("auth.temporaryAccount")}</strong>
@@ -306,7 +336,7 @@ export function AuthDialog({
             aria-pressed={accountType === "LONG_TERM"}
             onClick={() => {
               setNoticeTier("LONG_TERM");
-              setScreen("tier-notice");
+              changeScreen("tier-notice");
             }}
           >
             <strong>{t("auth.longTermAccount")}</strong>
@@ -317,7 +347,7 @@ export function AuthDialog({
             <button
               type="button"
               className="ui-link-button"
-              onClick={() => setScreen("signin")}
+              onClick={() => changeScreen("signin")}
             >
               {t("auth.signIn")}
             </button>
@@ -340,13 +370,20 @@ export function AuthDialog({
           onSubmit={completeSignUp}
           noValidate
         >
-          <p>{t("auth.signupStep2")}</p>
+          {requestError?.screen === "signup" && (
+            <p className="auth-error" role="alert" aria-live="assertive">
+              {t(requestError.key)}
+            </p>
+          )}
           <M3TextField
             name="username"
             label={t("auth.username")}
             autoComplete="username"
             value={username}
-            onChange={(event) => setUsername(event.currentTarget.value)}
+            onChange={(event) => {
+              setUsername(event.currentTarget.value);
+              setRequestError(null);
+            }}
             required
             error={errors.username}
           />
@@ -356,7 +393,10 @@ export function AuthDialog({
             type="email"
             autoComplete="email"
             value={email}
-            onChange={(event) => setEmail(event.currentTarget.value)}
+            onChange={(event) => {
+              setEmail(event.currentTarget.value);
+              setRequestError(null);
+            }}
             required
             error={errors.email}
           />
@@ -367,7 +407,10 @@ export function AuthDialog({
             showPasswordLabel={t("auth.showPassword")}
             hidePasswordLabel={t("auth.hidePassword")}
             value={password}
-            onChange={(event) => setPassword(event.currentTarget.value)}
+            onChange={(event) => {
+              setPassword(event.currentTarget.value);
+              setRequestError(null);
+            }}
             required
             maxLength={PASSWORD_POLICY.maximumLength}
             error={errors.password}
@@ -397,7 +440,10 @@ export function AuthDialog({
             showPasswordLabel={t("auth.showPassword")}
             hidePasswordLabel={t("auth.hidePassword")}
             value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.currentTarget.value)}
+            onChange={(event) => {
+              setConfirmPassword(event.currentTarget.value);
+              setRequestError(null);
+            }}
             required
             maxLength={PASSWORD_POLICY.maximumLength}
             error={errors.confirmPassword}

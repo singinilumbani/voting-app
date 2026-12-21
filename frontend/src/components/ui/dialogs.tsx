@@ -23,6 +23,7 @@ export type M3ModalDialogProps = Readonly<{
   actions?: ReactNode;
   className?: string;
   onBackdropClick?: () => void;
+  focusKey?: string | number;
 }>;
 
 export function M3ModalDialog({
@@ -33,9 +34,15 @@ export function M3ModalDialog({
   actions,
   className = "",
   onBackdropClick,
+  focusKey,
 }: M3ModalDialogProps) {
   const dialogRef = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
   const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -51,7 +58,7 @@ export function M3ModalDialog({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -81,7 +88,7 @@ export function M3ModalDialog({
       document.removeEventListener("keydown", onKeyDown);
       previouslyFocused?.focus();
     };
-  }, [open, onClose]);
+  }, [focusKey, open]);
 
   if (!open) return null;
   return (
