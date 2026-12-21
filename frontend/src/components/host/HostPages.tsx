@@ -366,7 +366,7 @@ export function HostProfileSettings({
         title={noticeTitle}
         actions={
           <>
-            <M3Button variant="text" onClick={() => setNoticeTier(null)}>
+            <M3Button variant="outlined" onClick={() => setNoticeTier(null)}>
               {t("auth.goBack")}
             </M3Button>
             <M3Button

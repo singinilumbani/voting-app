@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
 import { authApi } from "@/lib/api/auth";
 import { PASSWORD_POLICY } from "@/lib/shared";
 import { useT } from "@/lib/i18n";
+import { Icon } from "@/components/ui/Icon";
 import {
   M3Button,
   M3Banner,
   M3Card,
+  M3LinkButton,
   M3TextField,
   PageHeader,
   PasswordField,
@@ -39,6 +40,17 @@ function errorKey(error: unknown): string {
   return error instanceof ApiError ? error.key : "errors.internal";
 }
 
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function passwordWithinPolicy(password: string): boolean {
+  return (
+    password.length >= PASSWORD_POLICY.minimumLength &&
+    password.length <= PASSWORD_POLICY.maximumLength
+  );
+}
+
 export function ForgotPasswordPage() {
   const t = useT();
   const router = useRouter();
@@ -49,7 +61,7 @@ export function ForgotPasswordPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!isValidEmail(email)) {
       setError("auth.validation.email");
       return;
     }
@@ -75,15 +87,34 @@ export function ForgotPasswordPage() {
           type="email"
           autoComplete="email"
           value={email}
-          onChange={(event) => setEmail(event.currentTarget.value)}
+          onChange={(event) => {
+            setEmail(event.currentTarget.value);
+            if (error) setError(null);
+          }}
+          helperText={
+            !error && !isValidEmail(email)
+              ? t("auth.validation.email")
+              : undefined
+          }
+          helperTone="warning"
           required
           error={error ? t(error) : undefined}
         />
-        <M3Button type="submit" loading={loading}>
+        <M3Button
+          type="submit"
+          loading={loading}
+          leadingIcon={<Icon name="send" />}
+        >
           {t("auth.sendResetLink")}
         </M3Button>
       </form>
-      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
+      <M3LinkButton
+        variant="outlined"
+        leadingIcon={<Icon name="arrow_back" />}
+        href="/?auth=signin"
+      >
+        {t("auth.backToSignIn")}
+      </M3LinkButton>
     </AuthPageCard>
   );
 }
@@ -95,7 +126,12 @@ export function CheckEmailPage() {
       title={t("auth.checkEmailTitle")}
       description={t("auth.checkEmailDescription")}
     >
-      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
+      <M3LinkButton
+        leadingIcon={<Icon name="login" />}
+        href="/?auth=signin"
+      >
+        {t("auth.backToSignIn")}
+      </M3LinkButton>
     </AuthPageCard>
   );
 }
@@ -111,10 +147,7 @@ export function ResetPasswordPage({ token }: Readonly<{ token?: string }>) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    if (
-      password.length < PASSWORD_POLICY.minimumLength ||
-      password.length > PASSWORD_POLICY.maximumLength
-    ) {
+    if (!passwordWithinPolicy(password)) {
       setError("auth.validation.password");
       return;
     }
@@ -159,11 +192,21 @@ export function ResetPasswordPage({ token }: Readonly<{ token?: string }>) {
           showPasswordLabel={t("auth.showPassword")}
           hidePasswordLabel={t("auth.hidePassword")}
           value={password}
-          onChange={(event) => setPassword(event.currentTarget.value)}
+          onChange={(event) => {
+            setPassword(event.currentTarget.value);
+            if (error === "auth.validation.password") setError(null);
+          }}
           required
           maxLength={PASSWORD_POLICY.maximumLength}
-          helperText={t("auth.passwordRuleLength")}
-          error={error ? t(error) : undefined}
+          helperText={
+            error === "auth.validation.password"
+              ? undefined
+              : t("auth.passwordRuleLength")
+          }
+          helperTone={passwordWithinPolicy(password) ? "neutral" : "warning"}
+          error={
+            error === "auth.validation.password" ? t(error) : undefined
+          }
         />
         <PasswordField
           label={t("auth.confirmPassword")}
@@ -171,14 +214,29 @@ export function ResetPasswordPage({ token }: Readonly<{ token?: string }>) {
           showPasswordLabel={t("auth.showPassword")}
           hidePasswordLabel={t("auth.hidePassword")}
           value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.currentTarget.value)}
+          onChange={(event) => {
+            setConfirmPassword(event.currentTarget.value);
+            if (error === "auth.validation.passwordMismatch") setError(null);
+          }}
           required
           maxLength={PASSWORD_POLICY.maximumLength}
+          helperText={
+            error !== "auth.validation.passwordMismatch" &&
+            confirmPassword.length > 0 &&
+            password !== confirmPassword
+              ? t("auth.validation.passwordMismatch")
+              : undefined
+          }
+          helperTone="warning"
           error={
             error === "auth.validation.passwordMismatch" ? t(error) : undefined
           }
         />
-        <M3Button type="submit" loading={loading}>
+        <M3Button
+          type="submit"
+          loading={loading}
+          leadingIcon={<Icon name="lock_reset" />}
+        >
           {t("auth.resetPassword")}
         </M3Button>
       </form>
@@ -193,7 +251,12 @@ export function ResetSuccessPage() {
       title={t("auth.resetSuccessTitle")}
       description={t("auth.resetSuccessDescription")}
     >
-      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
+      <M3LinkButton
+        leadingIcon={<Icon name="login" />}
+        href="/?auth=signin"
+      >
+        {t("auth.backToSignIn")}
+      </M3LinkButton>
     </AuthPageCard>
   );
 }
@@ -205,8 +268,19 @@ export function ExpiredLinkPage() {
       title={t("auth.expiredLinkTitle")}
       description={t("auth.expiredLinkDescription")}
     >
-      <Link href="/forgot-password">{t("auth.sendResetLink")}</Link>
-      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
+      <M3LinkButton
+        leadingIcon={<Icon name="lock_reset" />}
+        href="/forgot-password"
+      >
+        {t("auth.sendResetLink")}
+      </M3LinkButton>
+      <M3LinkButton
+        variant="outlined"
+        leadingIcon={<Icon name="arrow_back" />}
+        href="/?auth=signin"
+      >
+        {t("auth.backToSignIn")}
+      </M3LinkButton>
     </AuthPageCard>
   );
 }
@@ -259,6 +333,7 @@ export function VerificationPendingPage() {
         type="button"
         disabled={seconds > 0 || loading || !email}
         loading={loading}
+        leadingIcon={<Icon name="mail" />}
         onClick={() => void resend()}
       >
         {t("auth.verificationResend")}
@@ -272,7 +347,13 @@ export function VerificationPendingPage() {
           ? t("auth.verificationResendCooldown", { seconds })
           : t("auth.verificationResendUnavailable")}
       </p>
-      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
+      <M3LinkButton
+        variant="outlined"
+        leadingIcon={<Icon name="arrow_back" />}
+        href="/?auth=signin"
+      >
+        {t("auth.backToSignIn")}
+      </M3LinkButton>
     </AuthPageCard>
   );
 }
@@ -356,6 +437,7 @@ export function VerifyEmailPage({ token }: Readonly<{ token?: string }>) {
       {!loading && message && (
         <M3Button
           type="button"
+          leadingIcon={<Icon name="refresh" />}
           onClick={() => {
             verificationFlight.current = undefined;
             setMessage(null);
@@ -377,7 +459,12 @@ export function VerificationVerifiedPage() {
       title={t("auth.verificationTitle")}
       description={t("auth.verificationDescription")}
     >
-      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
+      <M3LinkButton
+        leadingIcon={<Icon name="login" />}
+        href="/?auth=signin"
+      >
+        {t("auth.backToSignIn")}
+      </M3LinkButton>
     </AuthPageCard>
   );
 }
@@ -390,7 +477,12 @@ export function VerificationExpiredPage() {
       description={t("auth.expiredLinkDescription")}
     >
       <p>{t("auth.verificationResendUnavailable")}</p>
-      <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
+      <M3LinkButton
+        leadingIcon={<Icon name="login" />}
+        href="/?auth=signin"
+      >
+        {t("auth.backToSignIn")}
+      </M3LinkButton>
     </AuthPageCard>
   );
 }

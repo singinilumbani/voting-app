@@ -7,6 +7,7 @@ import {
   ResetSuccessPage,
   CheckEmailPage,
   ExpiredLinkPage,
+  VerificationPendingPage,
   VerificationVerifiedPage,
   VerificationExpiredPage,
   VerifyEmailPage,
@@ -124,8 +125,32 @@ describe("sign-in confirmation links", () => {
   ])("opens sign in from the %s confirmation page", (_name, page) => {
     render(page);
 
-    expect(
-      screen.getByRole("link", { name: "Back to sign in" }),
-    ).toHaveAttribute("href", "/?auth=signin");
+    const link = screen.getByRole("link", { name: "Back to sign in" });
+    expect(link.tagName).toBe("A");
+    expect(link).toHaveAttribute("href", "/?auth=signin");
+  });
+});
+
+describe("VerificationPendingPage", () => {
+  it("renders the resend and back actions as real button and link elements", () => {
+    window.sessionStorage.setItem(
+      "host:pending-verification-email",
+      "host@example.test",
+    );
+    render(<VerificationPendingPage />);
+
+    const resend = screen.getByRole("button", {
+      name: "Resend verification email",
+    });
+    expect(resend.tagName).toBe("BUTTON");
+    expect(resend).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Please wait 60 seconds.",
+    );
+
+    const back = screen.getByRole("link", { name: "Back to sign in" });
+    expect(back.tagName).toBe("A");
+    expect(back).toHaveAttribute("href", "/?auth=signin");
+    window.sessionStorage.clear();
   });
 });

@@ -353,7 +353,7 @@ export function AuditDrawer({
           <h4>{t("analytics.auditTitle")}</h4>
           <p>{t("analytics.auditStationWide")}</p>
         </div>
-        <M3Button variant="text" onClick={onClose}>
+        <M3Button variant="outlined" onClick={onClose}>
           {t("analytics.closeAudit")}
         </M3Button>
       </header>
@@ -449,7 +449,7 @@ export function ExportMenu({ stationId }: Readonly<{ stationId: string }>) {
       {open && (
         <div className="analytics-export__menu" role="group">
           <M3Button
-            variant="text"
+            variant="tonal"
             loading={busy}
             disabled={busy}
             onClick={() => void exportCsv()}

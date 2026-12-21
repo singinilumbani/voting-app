@@ -27,10 +27,14 @@ export function DesktopNavBar({
       </Link>
       <div className="app-desktop-nav__actions">
         {billingHref && billingLabel && (
-          <Link href={billingHref}>{billingLabel}</Link>
+          <Link className="app-nav-link" href={billingHref}>
+            {billingLabel}
+          </Link>
         )}
-        <Link href={profileHref}>{profileLabel}</Link>
-        <M3Button variant="text" onClick={onLogout}>
+        <Link className="app-nav-link" href={profileHref}>
+          {profileLabel}
+        </Link>
+        <M3Button type="button" variant="outlined" onClick={onLogout}>
           {logoutLabel}
         </M3Button>
       </div>

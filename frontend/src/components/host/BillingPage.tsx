@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { getPublicEnv } from "@/lib/env";
 import { useT } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
+import { Icon } from "@/components/ui/Icon";
 import {
   M3Banner,
   M3Button,
   M3Card,
+  M3LinkButton,
   StatusBadge,
 } from "@/components/ui/primitives";
 import { HostShell, SessionGate } from "./HostPages";
@@ -49,9 +50,13 @@ export function BillingPage({ initialStatus }: BillingPageProps) {
               <M3Banner variant="info">
                 {t("billing.betaDisabled")}
               </M3Banner>
-              <Link className="ui-button ui-button--outlined" href="/host">
+              <M3LinkButton
+                variant="outlined"
+                leadingIcon={<Icon name="arrow_back" />}
+                href="/host"
+              >
                 {t("billing.backToDashboard")}
-              </Link>
+              </M3LinkButton>
             </M3Card>
           </section>
         </HostShell>

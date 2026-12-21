@@ -192,6 +192,10 @@ function StationCard({ station }: Readonly<{ station: StationDto }>) {
             {t("station.ballotsCast", { count: station.ballotsCast ?? 0 })}
           </span>
         )}
+        <span className="station-card__go">
+          {t("station.openCard")}
+          <Icon name="chevron_right" />
+        </span>
       </button>
     </M3Card>
   );

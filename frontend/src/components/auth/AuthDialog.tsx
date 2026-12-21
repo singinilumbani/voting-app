@@ -11,9 +11,11 @@ import { useT } from "@/lib/i18n";
 import {
   Checkbox,
   M3Button,
+  M3LinkButton,
   M3TextField,
   PasswordField,
 } from "@/components/ui/primitives";
+import { Icon } from "@/components/ui/Icon";
 import { M3ModalDialog } from "@/components/ui/dialogs";
 import type { AccountType } from "./types";
 
@@ -27,6 +29,14 @@ type AuthDialogProps = Readonly<{
 type AuthScreen = "signin" | "tier-choice" | "tier-notice" | "signup";
 type FormErrors = Readonly<Record<string, string>>;
 type RequestError = Readonly<{ screen: "signin" | "signup"; key: string }>;
+
+function isValidUsername(username: string): boolean {
+  return /^[A-Za-z0-9]{3,80}$/.test(username);
+}
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
 
 function isValidPassword(password: string): boolean {
   return (
@@ -71,6 +81,8 @@ export function AuthDialog({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [signInUsername, setSignInUsername] = useState("");
+  const [signInPassword, setSignInPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [requestError, setRequestError] = useState<RequestError | null>(null);
@@ -92,14 +104,29 @@ export function AuthDialog({
     setRequestError(null);
   }
 
+  function clearFieldError(field: string) {
+    setErrors((current) => {
+      if (current[field] === undefined) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
   function changeScreen(next: AuthScreen) {
     clearFeedback();
+    if (next !== "signin") {
+      setSignInUsername("");
+      setSignInPassword("");
+    }
     setScreen(next);
   }
 
   function resetForm() {
     setScreen("signin");
     clearFeedback();
+    setSignInUsername("");
+    setSignInPassword("");
     setLoading(false);
   }
 
@@ -123,11 +150,10 @@ export function AuthDialog({
     event.preventDefault();
     setErrors({});
     setRequestError(null);
-    const form = new FormData(event.currentTarget);
-    const nextUsername = String(form.get("username") ?? "");
-    const nextPassword = String(form.get("password") ?? "");
+    const nextUsername = signInUsername;
+    const nextPassword = signInPassword;
     const nextErrors: Record<string, string> = {};
-    if (!/^[A-Za-z0-9]{3,80}$/.test(nextUsername)) {
+    if (!isValidUsername(nextUsername)) {
       nextErrors.username = t("auth.validation.username");
     }
     if (!isValidPassword(nextPassword)) {
@@ -162,10 +188,10 @@ export function AuthDialog({
     setErrors({});
     setRequestError(null);
     const nextErrors: Record<string, string> = {};
-    if (!/^[A-Za-z0-9]{3,80}$/.test(username)) {
+    if (!isValidUsername(username)) {
       nextErrors.username = t("auth.validation.username");
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!isValidEmail(email)) {
       nextErrors.email = t("auth.validation.email");
     }
     if (!isValidPassword(password)) {
@@ -212,16 +238,27 @@ export function AuthDialog({
   const actions =
     screen === "signin" ? (
       <>
-        <M3Button variant="text" type="button" onClick={close}>
+        <M3Button
+          key="signin-dismiss"
+          variant="outlined"
+          type="button"
+          onClick={close}
+        >
           {t("global.dismiss")}
         </M3Button>
-        <M3Button type="submit" form={`${formId}-signin`} loading={loading}>
+        <M3Button
+          key="signin-submit"
+          type="submit"
+          form={`${formId}-signin`}
+          loading={loading}
+        >
           {t("auth.signIn")}
         </M3Button>
       </>
     ) : screen === "tier-choice" ? (
       <M3Button
-        variant="text"
+        key="tier-choice-back"
+        variant="outlined"
         type="button"
         onClick={() => changeScreen("signin")}
       >
@@ -230,15 +267,18 @@ export function AuthDialog({
     ) : screen === "tier-notice" ? (
       <>
         <M3Button
-          variant="text"
+          key="tier-notice-back"
+          variant="outlined"
           type="button"
           onClick={() => changeScreen("tier-choice")}
         >
           {t("auth.goBack")}
         </M3Button>
         <M3Button
+          key="tier-notice-continue"
           type="button"
-          onClick={() => {
+          onClick={(event) => {
+            event.preventDefault();
             setAccountType(noticeTier);
             changeScreen("signup");
           }}
@@ -249,17 +289,47 @@ export function AuthDialog({
     ) : (
       <>
         <M3Button
-          variant="text"
+          key="signup-back"
+          variant="outlined"
           type="button"
           onClick={() => changeScreen("tier-choice")}
         >
           {t("auth.goBack")}
         </M3Button>
-        <M3Button type="submit" form={`${formId}-signup`} loading={loading}>
+        <M3Button
+          key="signup-submit"
+          type="submit"
+          form={`${formId}-signup`}
+          loading={loading}
+        >
           {t("auth.createAccount")}
         </M3Button>
       </>
     );
+
+  const signInServerInvalid = requestError?.screen === "signin";
+  const signInUsernameHint =
+    !errors.username && !signInServerInvalid && !isValidUsername(signInUsername)
+      ? t("auth.validation.username")
+      : undefined;
+  const signInPasswordHint =
+    !errors.password && !signInServerInvalid && !isValidPassword(signInPassword)
+      ? t("auth.validation.password")
+      : undefined;
+  const signUpUsernameHint =
+    !errors.username && !isValidUsername(username)
+      ? t("auth.validation.username")
+      : undefined;
+  const signUpEmailHint =
+    !errors.email && !isValidEmail(email)
+      ? t("auth.validation.email")
+      : undefined;
+  const signUpConfirmHint =
+    !errors.confirmPassword &&
+    confirmPassword.length > 0 &&
+    password !== confirmPassword
+      ? t("auth.validation.passwordMismatch")
+      : undefined;
 
   return (
     <M3ModalDialog
@@ -279,14 +349,23 @@ export function AuthDialog({
         >
           {requestError?.screen === "signin" && (
             <p className="auth-error" role="alert" aria-live="assertive">
-              {t(requestError.key)}
+              <Icon name="error" />
+              <span>{t(requestError.key)}</span>
             </p>
           )}
           <M3TextField
             name="username"
             label={t("auth.username")}
             autoComplete="username"
-            onChange={() => setRequestError(null)}
+            value={signInUsername}
+            onChange={(event) => {
+              setSignInUsername(event.currentTarget.value);
+              clearFieldError("username");
+              setRequestError(null);
+            }}
+            helperText={signInUsernameHint}
+            helperTone="warning"
+            invalid={signInServerInvalid}
             required
             error={errors.username}
           />
@@ -296,14 +375,27 @@ export function AuthDialog({
             autoComplete="current-password"
             showPasswordLabel={t("auth.showPassword")}
             hidePasswordLabel={t("auth.hidePassword")}
-            onChange={() => setRequestError(null)}
+            value={signInPassword}
+            onChange={(event) => {
+              setSignInPassword(event.currentTarget.value);
+              clearFieldError("password");
+              setRequestError(null);
+            }}
+            helperText={signInPasswordHint}
+            helperTone="warning"
+            invalid={signInServerInvalid}
             required
             maxLength={PASSWORD_POLICY.maximumLength}
             error={errors.password}
           />
-          <Link href="/forgot-password" onClick={close}>
+          <M3LinkButton
+            variant="outlined"
+            leadingIcon={<Icon name="lock_reset" />}
+            href="/forgot-password"
+            onClick={close}
+          >
             {t("auth.forgotPassword")}
-          </Link>
+          </M3LinkButton>
           <p>
             {t("auth.noAccount")}{" "}
             <button
@@ -382,8 +474,11 @@ export function AuthDialog({
             value={username}
             onChange={(event) => {
               setUsername(event.currentTarget.value);
+              clearFieldError("username");
               setRequestError(null);
             }}
+            helperText={signUpUsernameHint}
+            helperTone="warning"
             required
             error={errors.username}
           />
@@ -395,8 +490,11 @@ export function AuthDialog({
             value={email}
             onChange={(event) => {
               setEmail(event.currentTarget.value);
+              clearFieldError("email");
               setRequestError(null);
             }}
+            helperText={signUpEmailHint}
+            helperTone="warning"
             required
             error={errors.email}
           />
@@ -409,8 +507,14 @@ export function AuthDialog({
             value={password}
             onChange={(event) => {
               setPassword(event.currentTarget.value);
+              clearFieldError("password");
+              clearFieldError("confirmPassword");
               setRequestError(null);
             }}
+            helperText={
+              errors.password ? undefined : t("auth.passwordRuleLength")
+            }
+            helperTone={isValidPassword(password) ? "neutral" : "warning"}
             required
             maxLength={PASSWORD_POLICY.maximumLength}
             error={errors.password}
@@ -432,7 +536,6 @@ export function AuthDialog({
               )}
             </span>
           </div>
-          <p className="auth-password-rule">{t("auth.passwordRuleLength")}</p>
           <PasswordField
             name="confirmPassword"
             label={t("auth.confirmPassword")}
@@ -442,8 +545,11 @@ export function AuthDialog({
             value={confirmPassword}
             onChange={(event) => {
               setConfirmPassword(event.currentTarget.value);
+              clearFieldError("confirmPassword");
               setRequestError(null);
             }}
+            helperText={signUpConfirmHint}
+            helperTone="warning"
             required
             maxLength={PASSWORD_POLICY.maximumLength}
             error={errors.confirmPassword}
@@ -453,17 +559,28 @@ export function AuthDialog({
               <Checkbox
                 label={t("auth.termsAcceptance")}
                 checked={termsAccepted}
-                onChange={(event) =>
-                  setTermsAccepted(event.currentTarget.checked)
-                }
+                onChange={(event) => {
+                  setTermsAccepted(event.currentTarget.checked);
+                  clearFieldError("terms");
+                }}
                 error={errors.terms}
               />
               <span className="auth-terms-links">
-                <Link href="/terms" target="_blank" rel="noreferrer">
+                <Link
+                  className="ui-link-button"
+                  href="/terms"
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   {t("home.terms")}
                 </Link>{" "}
                 {t("auth.and")}{" "}
-                <Link href="/privacy" target="_blank" rel="noreferrer">
+                <Link
+                  className="ui-link-button"
+                  href="/privacy"
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   {t("home.privacy")}
                 </Link>
               </span>

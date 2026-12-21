@@ -96,8 +96,12 @@ export function LandingPage({
       </section>
       <footer className="landing-footer">
         <p>{t("home.audience")}</p>
-        <Link href="/terms">{t("home.terms")}</Link>
-        <Link href="/privacy">{t("home.privacy")}</Link>
+        <Link className="ui-link-button" href="/terms">
+          {t("home.terms")}
+        </Link>
+        <Link className="ui-link-button" href="/privacy">
+          {t("home.privacy")}
+        </Link>
       </footer>
       <AuthDialog
         open={authOpen}

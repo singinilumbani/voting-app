@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRef, useState, type ChangeEvent } from "react";
 import { z } from "zod";
+import { Icon } from "@/components/ui/Icon";
 import { M3Button } from "@/components/ui/primitives";
 import { M3ModalDialog } from "@/components/ui/dialogs";
 import { stationsApi } from "@/lib/api/stations";
@@ -295,6 +296,8 @@ export function ImageUploader({
     event.currentTarget.value = "";
     setFailure(null);
     setPreparedBlob(null);
+    setBusy(true);
+    setProgress(0);
     onUploadStateChange(true);
     try {
       const signature = await requestUploadSignature(stationId, {
@@ -305,8 +308,6 @@ export function ImageUploader({
       const maxBytes = signature.constraints.maxBytes;
       const blob = await prepareSquareImage(file, maxBytes);
       setPreparedBlob(blob);
-      setBusy(true);
-      setProgress(0);
       await uploadPrepared(blob, signature);
     } catch (error) {
       setFailure(
@@ -343,16 +344,28 @@ export function ImageUploader({
           className="station-image-preview"
         />
       )}
+      <M3Button
+        type="button"
+        className="station-image-uploader__trigger ui-upload-trigger"
+        leadingIcon={<Icon name="upload" />}
+        loading={busy}
+        disabled={busy}
+        onClick={() => fileInput.current?.click()}
+      >
+        {fileLabel}
+      </M3Button>
       <label
-        className="station-image-uploader__file"
+        className="station-image-uploader__file-control"
         htmlFor={fileInputId}
       >
-        <span>{fileLabel}</span>
+        <span className="sr-only">{fileLabel}</span>
         <input
           ref={fileInput}
           id={fileInputId}
+          className="station-image-uploader__input"
           type="file"
           accept="image/*"
+          tabIndex={-1}
           onChange={(event) => void handleFileChange(event)}
           aria-label={fileLabel}
         />
@@ -360,7 +373,7 @@ export function ImageUploader({
       {preview && (
         <M3Button
           type="button"
-          variant="text"
+          variant="outlined"
           disabled={busy}
           onClick={() => {
             onStagingPublicIdChange(null);
@@ -381,7 +394,7 @@ export function ImageUploader({
         title={failureTitle}
         actions={
           <>
-            <M3Button variant="text" onClick={() => setFailure(null)}>
+            <M3Button variant="outlined" onClick={() => setFailure(null)}>
               {closeLabel}
             </M3Button>
             <M3Button onClick={() => void retryUpload()}>{retryLabel}</M3Button>

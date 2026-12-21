@@ -829,7 +829,8 @@ export function StationWizard({
         <>
           <div className="station-wizard__header">
             <M3Button
-              variant="text"
+              variant="surface"
+              leadingIcon={<Icon name="arrow_back" />}
               onClick={() => {
                 if (draft.step === 0) {
                   if (dirty) setUnsavedOpen(true);
@@ -1078,7 +1079,11 @@ export function StationWizard({
                         ) : (
                           <M3Button
                             type="button"
-                            variant="text"
+                            variant="surface"
+                            leadingIcon={<Icon name="edit" />}
+                            aria-label={t("station.editCategoryFor", {
+                              name: category.title,
+                            })}
                             onClick={() => {
                               setDraft((current) => ({
                                 ...current,
@@ -1196,7 +1201,11 @@ export function StationWizard({
                           <h3>{candidate.name}</h3>
                           <M3Button
                             type="button"
-                            variant="text"
+                            variant="surface"
+                            leadingIcon={<Icon name="edit" />}
+                            aria-label={t("station.detail.editCandidateFor", {
+                              name: candidate.name,
+                            })}
                             onClick={() =>
                               openCandidateDialog(category, candidate)
                             }
@@ -1206,6 +1215,9 @@ export function StationWizard({
                           <M3Button
                             type="button"
                             variant="destructive"
+                            aria-label={t("station.detail.removeCandidateFor", {
+                              name: candidate.name,
+                            })}
                             onClick={() => setCandidateDelete(candidate)}
                           >
                             {t("common.delete")}
@@ -1408,6 +1420,12 @@ export function StationWizard({
         stationId={activeStationId ?? ""}
         candidateUuid={draft.pendingCandidate?.candidateUuid}
         draftSessionId={draft.draftSessionId ?? activeStationId ?? ""}
+        categoryTitle={
+          categories.find(
+            (category) =>
+              category.id === draft.pendingCandidate?.categoryId,
+          )?.title ?? ""
+        }
         editing={Boolean(draft.pendingCandidate?.candidateId)}
         name={draft.pendingCandidate?.name ?? ""}
         stagingPublicId={candidateImageUrl}

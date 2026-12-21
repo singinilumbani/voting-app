@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { M3Card } from "@/components/ui/primitives";
+import { M3Card, M3LinkButton } from "@/components/ui/primitives";
 import { Icon } from "@/components/ui/Icon";
 import type { ReactNode } from "react";
 
@@ -24,9 +23,12 @@ export function StatusPage({
         <Icon name={icon} />
         <h1>{title}</h1>
         <p>{description}</p>
-        <Link className="ui-button" href="/">
+        <M3LinkButton
+          leadingIcon={<Icon name="home" />}
+          href="/"
+        >
           {returnHomeLabel}
-        </Link>
+        </M3LinkButton>
         {action}
       </M3Card>
     </main>

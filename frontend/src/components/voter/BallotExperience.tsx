@@ -259,7 +259,7 @@ export function BallotExperience({
     return (
       <M3Banner variant="warning">
         {t("voter.ballot.sessionExpired")}
-        <M3Button variant="text" onClick={() => router.push(`/s/${encodeURIComponent(publicId)}/vote`)}>
+        <M3Button variant="outlined" onClick={() => router.push(`/s/${encodeURIComponent(publicId)}/vote`)}>
           {t("voter.ballot.reenter")}
         </M3Button>
       </M3Banner>
@@ -315,7 +315,7 @@ export function BallotExperience({
         title={t("voter.ballot.reviewTitle")}
         actions={
           <>
-            <M3Button variant="text" onClick={() => setReviewOpen(false)}>
+            <M3Button variant="outlined" onClick={() => setReviewOpen(false)}>
               {t("voter.ballot.goBack")}
             </M3Button>
             <M3Button
@@ -343,7 +343,7 @@ export function BallotExperience({
                   </span>
                 </div>
                 <M3Button
-                  variant="text"
+                  variant="outlined"
                   onClick={() => {
                     setReviewOpen(false);
                     document

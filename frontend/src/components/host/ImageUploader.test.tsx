@@ -46,7 +46,11 @@ class MockXhr extends EventTarget {
 
 function renderUploader(
   onImageUrlChange = vi.fn(),
-  options: { kind?: "candidate_photo" | "host_branding"; fileLabel?: string } = {},
+  options: {
+    kind?: "candidate_photo" | "host_branding";
+    fileLabel?: string;
+    publicId?: string | null;
+  } = {},
 ) {
   return render(
     <ImageUploader
@@ -54,7 +58,7 @@ function renderUploader(
       kind={options.kind ?? "candidate_photo"}
       candidateUuid="candidate-1"
       draftSessionId="draft-1"
-      publicId={null}
+      publicId={options.publicId ?? null}
       onStagingPublicIdChange={onImageUrlChange}
       onUploadStateChange={vi.fn()}
       fileLabel={options.fileLabel ?? "Choose candidate image"}
@@ -274,6 +278,38 @@ describe("ImageUploader", () => {
     const label = input.closest("label");
     expect(label).toHaveAttribute("for", input.getAttribute("id"));
     expect(input).toHaveAttribute("aria-label", "Choose group logo");
+  });
+
+  it.each([
+    ["candidate photo", "candidate_photo", "Choose candidate image"],
+    ["group logo", "host_branding", "Choose group logo"],
+  ] as const)(
+    "renders a visible upload button with an upload icon for the %s",
+    (_usage, kind, fileLabel) => {
+      renderUploader(vi.fn(), { kind, fileLabel });
+      const button = screen.getByRole("button", { name: fileLabel });
+      expect(button).toHaveAttribute("type", "button");
+      expect(button).toHaveClass("ui-upload-trigger");
+      const icon = button.querySelector(".material-symbols-outlined");
+      expect(icon).toHaveTextContent("upload");
+      expect(icon).toHaveAttribute("aria-hidden", "true");
+
+      const input = screen.getByLabelText(fileLabel);
+      const openPicker = vi.spyOn(input as HTMLInputElement, "click");
+      fireEvent.click(button);
+      expect(openPicker).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("keeps Remove as a distinct accessible action when an image is present", () => {
+    renderUploader(vi.fn(), { publicId: "dev/staging/host-1/logo" });
+
+    expect(
+      screen.getByRole("button", { name: "Choose candidate image" }),
+    ).toHaveClass("ui-upload-trigger");
+    expect(
+      screen.getByRole("button", { name: "Remove image" }),
+    ).toHaveClass("ui-button--outlined");
   });
 
   it("requests and serializes the branding signing response preset", async () => {

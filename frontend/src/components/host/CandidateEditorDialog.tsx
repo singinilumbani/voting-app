@@ -11,6 +11,7 @@ export type CandidateEditorDialogProps = Readonly<{
   stationId: string;
   candidateUuid?: string;
   draftSessionId: string;
+  categoryTitle: string;
   editing: boolean;
   name: string;
   stagingPublicId: string | null;
@@ -29,6 +30,7 @@ export function CandidateEditorDialog({
   stationId,
   candidateUuid,
   draftSessionId,
+  categoryTitle,
   editing,
   name,
   stagingPublicId,
@@ -48,6 +50,11 @@ export function CandidateEditorDialog({
       open={open}
       onClose={onClose}
       title={t(editing ? "station.editCandidate" : "station.addCandidate")}
+      subtitle={
+        <strong className="ui-dialog__subtitle-strong">
+          {t("station.parentCategory", { name: categoryTitle })}
+        </strong>
+      }
     >
       <form className="station-candidate-form" onSubmit={onSave}>
         <M3TextField
@@ -82,7 +89,7 @@ export function CandidateEditorDialog({
           <p role="alert">{error}</p>
         )}
         <div className="ui-dialog__actions">
-          <M3Button type="button" variant="text" onClick={onClose}>
+          <M3Button type="button" variant="outlined" onClick={onClose}>
             {t("common.cancel")}
           </M3Button>
           <M3Button

@@ -21,7 +21,7 @@ export function PaymentGateDialog({
       title={t("billing.paymentGateTitle")}
       actions={
         <>
-          <M3Button variant="text" onClick={onClose}>
+          <M3Button variant="outlined" onClick={onClose}>
             {t("common.cancel")}
           </M3Button>
           <M3Button
@@ -36,14 +36,24 @@ export function PaymentGateDialog({
     >
       <p>{t("billing.paymentGateDescription")}</p>
       <div className="billing-gate__options">
-        <button type="button" onClick={() => setAnnual(false)}>
+        <M3Button
+          type="button"
+          variant={annual ? "outlined" : "tonal"}
+          aria-pressed={!annual}
+          onClick={() => setAnnual(false)}
+        >
           {t("billing.payPerUse")}
-        </button>
-        <button type="button" onClick={() => setAnnual(true)}>
+        </M3Button>
+        <M3Button
+          type="button"
+          variant={annual ? "tonal" : "outlined"}
+          aria-pressed={annual}
+          onClick={() => setAnnual(true)}
+        >
           {annual
             ? t("billing.annual")
             : t("billing.monthly")}
-        </button>
+        </M3Button>
       </div>
     </M3ModalDialog>
   );

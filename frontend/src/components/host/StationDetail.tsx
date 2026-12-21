@@ -403,6 +403,10 @@ function CandidatesTab({
     }
   }
 
+  const dialogCategory = (station.categories ?? []).find(
+    (category) => category.id === dialogCategoryId,
+  );
+
   return (
     <section className="station-detail__candidates">
       {!canEdit && (
@@ -448,7 +452,7 @@ function CandidatesTab({
                   {canEdit && (
                     <M3Button
                       type="button"
-                      variant="text"
+                      variant="surface"
                       leadingIcon={<Icon name="edit" />}
                       aria-label={t("station.detail.editCandidateFor", {
                         name: item.name,
@@ -486,6 +490,7 @@ function CandidatesTab({
         stationId={stationId}
         candidateUuid={candidate?.id ?? crypto.randomUUID()}
         draftSessionId={stationId}
+        categoryTitle={dialogCategory?.title ?? ""}
         editing={candidate !== undefined}
         name={name}
         stagingPublicId={stagingPublicId}
@@ -929,7 +934,7 @@ export function StationDetail({
           pendingStart ? (
             <>
               <M3Button
-                variant="text"
+                variant="outlined"
                 onClick={() => {
                   setStartOpen(false);
                   setPendingStart(null);
@@ -946,7 +951,7 @@ export function StationDetail({
             </>
           ) : (
             <>
-              <M3Button variant="text" onClick={() => setStartOpen(false)}>
+              <M3Button variant="outlined" onClick={() => setStartOpen(false)}>
                 {t("common.cancel")}
               </M3Button>
               <M3Button

@@ -110,6 +110,15 @@ describe("polling station wizard", () => {
       name: "Add candidate to Chairperson",
     });
     fireEvent.click(addCandidate);
+    const candidateDialog = screen.getByRole("dialog");
+    expect(
+      within(candidateDialog).getByText("Category: Chairperson").tagName,
+    ).toBe("STRONG");
+    expect(
+      within(candidateDialog).getByRole("button", {
+        name: "Choose candidate image",
+      }),
+    ).toHaveClass("ui-upload-trigger");
     fireEvent.change(screen.getByRole("textbox", { name: "Candidate name" }), {
       target: { value: "Candidate One" },
     });
@@ -117,6 +126,11 @@ describe("polling station wizard", () => {
       within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }),
     );
     expect(await screen.findByText("Candidate One")).toBeInTheDocument();
+    const editFirst = await screen.findByRole("button", {
+      name: "Edit candidate Candidate One",
+    });
+    expect(editFirst).toHaveTextContent("Edit");
+    expect(editFirst).toHaveClass("ui-button--surface");
 
     fireEvent.click(
       screen.getByRole("button", { name: "Add candidate to Chairperson" }),
@@ -128,6 +142,12 @@ describe("polling station wizard", () => {
       within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }),
     );
     expect(await screen.findByText("Candidate Two")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Edit candidate Candidate One" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Edit candidate Candidate Two" }),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(

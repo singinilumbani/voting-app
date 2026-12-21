@@ -164,7 +164,9 @@
     "needsMoreCandidates": "Add at least two candidates",
     "addCandidate": "Add candidate",
     "addCandidateTo": "Add candidate to {name}",
+    "parentCategory": "Category: {name}",
     "editCandidate": "Edit candidate",
+    "editCategoryFor": "Edit category {name}",
     "candidateName": "Candidate name",
     "candidateImage": "Image of {name}",
     "imageFile": "Choose candidate image",
@@ -222,6 +224,7 @@
       "other": "{count} ballots cast"
     },
     "openStation": "Open polling station {name}",
+    "openCard": "Open station",
     "publicPoll": "Open (Mode B)",
     "closedVote": "Restricted (Mode A)",
     "banners": "Account notices",

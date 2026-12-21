@@ -1,8 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useT } from "@/lib/i18n";
-import { M3Card, PageHeader } from "@/components/ui/primitives";
+import { Icon } from "@/components/ui/Icon";
+import {
+  M3Card,
+  M3LinkButton,
+  PageHeader,
+} from "@/components/ui/primitives";
 
 export function LegalPlaceholder({
   page,
@@ -14,7 +18,13 @@ export function LegalPlaceholder({
     <main className="auth-page">
       <M3Card className="auth-page-card">
         <PageHeader title={title} description={t("legal.placeholder")} />
-        <Link href="/?auth=signin">{t("auth.backToSignIn")}</Link>
+        <M3LinkButton
+          variant="outlined"
+          leadingIcon={<Icon name="arrow_back" />}
+          href="/?auth=signin"
+        >
+          {t("auth.backToSignIn")}
+        </M3LinkButton>
       </M3Card>
     </main>
   );

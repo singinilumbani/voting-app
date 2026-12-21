@@ -2,7 +2,7 @@
 
 ## Overall verdict: PASS — READY FOR INTEGRATION TESTING
 
-All audited UI flows across Rounds 1–8 pass. Round 8 verified the three auth-modal regression fixes (`AUTH-UX-1`, `AUTH-UX-2`, `AUTH-UX-3`) on Desktop and Mobile. Round 7 closed the final prior open items: live Cloudinary image delivery with Strict Transformations (`HTTP 200`, zero `x-cld-error`), ballot photo rendering and effective selection blur on Desktop and Mobile, direct `/favicon.ico` delivery (`HTTP 200`), and the final regression spot check. No open code defects or regressions remain in the Round 1–7 scope. One pre-existing, non-blocking UX observation (`OBS-8-1`, outside the three Round 8 target fixes) is recorded below for follow-up.
+All audited UI flows across Rounds 1–8 pass. Round 8 verified the three auth-modal regression fixes (`AUTH-UX-1`, `AUTH-UX-2`, `AUTH-UX-3`) on Desktop and Mobile. Round 9 additionally verified the visible upload/edit buttons, the Add Candidate category context, the amber→red auth hint transition, `OBS-8-1` (now fixed), and roster manual-add/Excel import end-to-end (manual add WORKING; Excel PARTIAL because the header `Email` is not mapped). Round 7 closed the final prior open items: live Cloudinary image delivery with Strict Transformations (`HTTP 200`, zero `x-cld-error`), ballot photo rendering and effective selection blur on Desktop and Mobile, direct `/favicon.ico` delivery (`HTTP 200`), and the final regression spot check. No open code defects or regressions remain in the Round 1–7 scope. One pre-existing, non-blocking UX observation (`OBS-8-1`, outside the three Round 8 target fixes) is recorded below for follow-up.
 
 ## Verified fixed
 
@@ -33,6 +33,15 @@ All audited UI flows across Rounds 1–8 pass. Round 8 verified the three auth-m
 | Round 8 `AUTH-UX-1` auth error scoping | VERIFIED FIXED | Invalid Sign In error visible only on Sign In; absent on Step 1, account-type notice, Step 2, reopened Sign In, and Forgot Password on Desktop and Mobile. |
 | Round 8 `AUTH-UX-2` auth input focus | VERIFIED FIXED | Real click + per-character `keyboard.type()` kept focus and values isolated in Email/Username, Sign In username/password, and Forgot Password email; unique DOM IDs and labels resolve to own inputs. |
 | Round 8 `AUTH-UX-3` Step 2 heading | VERIFIED FIXED | Exactly one `"Step 2 of 2"` (DOM `1`, visible `1`, visible leaf `1`) and one `"Step 1 of 2"` across Temporary and Long-Term paths on Desktop and Mobile. |
+| Round 9 `FIX-R9-F1` upload buttons | VERIFIED FIXED | Group logo and candidate image triggers are semantic `<button>`s with an upload icon, `rgb(45, 174, 235)` background, carbon text, 48 px height, 6.46:1 contrast; both open the file chooser. |
+| Round 9 `FIX-R9-F1` candidate Edit buttons | VERIFIED FIXED | Surface `<button>`: `rgb(240, 245, 248)` background, `rgb(29, 33, 36)` text, 1 px border, visible “Edit” label + icon, 48 px. |
+| Round 9 `FIX-R9-F1` Add Candidate category | VERIFIED FIXED | `Category: Chairperson` is `<strong>`, `font-weight: 900`, `18px` vs `16px` body, Desktop and Mobile. |
+| Round 9 `FIX-R9-F1` verification-sent controls | VERIFIED FIXED | Resend is a `<button>`, Back to sign in is an `<a>`; both 48 px, distinct styling, fully in viewport on Mobile; expired/reset pages also checked. |
+| Round 9 `FIX-R9-F1` app-wide controls | VERIFIED FIXED | Zero clickable `<span>`/`<div>`/`<p>` or fake button/link roles on `/host` and Station Detail. |
+| Round 9 `FIX-R9-F2` amber → red | VERIFIED FIXED | Amber hint `rgb(138, 75, 0)` on `rgb(254, 243, 199)`; after submit red `rgb(214, 38, 0)` with `role="alert"` and hints suppressed. |
+| Round 9 `FIX-R9-F2` `OBS-8-1` | VERIFIED FIXED | Zero red field errors on Step 2 arrival for Long-Term and Temporary, Desktop and Mobile. |
+| Round 9 manual roster member | WORKING | HTTP `201`; persisted across reload (`GET /roster` 200, `total 3`); duplicate HTTP `409` translated; present in CSV export. |
+| Round 9 Excel `.xlsx` upload | PARTIAL | `exceljs` parses `.xlsx`, formula prefix stripped, import HTTP `200` and persisted with `Email Address` header; the requested `Email` header maps to zero rows; `.xls` unsupported. |
 
 ## Open code defects and regressions
 
@@ -40,7 +49,11 @@ None in the Round 1–7 scope. Round 8 target fixes pass.
 
 **Follow-up observation (non-blocking, pre-existing, outside `AUTH-UX-1/2/3`):**
 
-- `OBS-8-1`: Entering Sign Up Step 2 via **"I understand, continue"** immediately shows four field validation messages before any user submission (both account types, Desktop and Mobile). Likely caused by the reused footer action button changing from `type="button"` to `type="submit"` during the same click, triggering native validation; no signup request is sent. Footer structure was unchanged in Round 8. See Round 8 closure for details.
+- `OBS-8-1` (historical; **fixed in Round 9**): Entering Sign Up Step 2 via **"I understand, continue"** immediately showed four field validation messages before any user submission (both account types, Desktop and Mobile). Likely caused by the reused footer action button changing from `type="button"` to `type="submit"` during the same click, triggering native validation; no signup request was sent. Footer structure was unchanged in Round 8. Round 9 re-verified: zero red errors on arrival for both account types and both viewports. See Round 8 closure for the original description.
+
+**New observation (Round 9, pre-existing, non-blocking):**
+
+- Station Detail (`frontend/src/app/host/stations/[id]/page.tsx:10`) reads `await params` outside `<Suspense>`. Next.js 16.4.5 logs a console error: “Route “/host/stations/[id]”: Next.js encountered URL data during prerendering or a navigation…”. Navigation and the Roster tab still worked. Reported, not hidden; no frontend code was modified.
 
 ## Pre-deploy owner items
 
@@ -50,6 +63,32 @@ Only the following two owner items remain before production deployment/CI:
 |---|---|
 | Production proxy | Configure `API_PROXY_SECRET` for production. |
 | Runtime parity | Verify Node 22 parity before CI/deploy. |
+
+## Round 9 results
+
+| Check | Result |
+|---|---|
+| Upload buttons (logo, candidate) | PASS — semantic `<button>`, upload icon, `rgb(45, 174, 235)` bg, `rgb(29, 33, 36)` text, 48 px, contrast 6.46:1, file chooser opens |
+| Candidate Edit buttons | PASS — surface button, `rgb(240, 245, 248)` bg, carbon text, 1 px border, “Edit” + icon |
+| Add Candidate category | PASS — `<strong>` “Category: Chairperson”, weight `900`, `18px` vs `16px` body |
+| Verification-sent buttons/links | PASS — Resend `<button>`, Back to sign in `<a>`, 48 px, no Mobile clipping; expired/reset pages checked |
+| App-wide clickable controls | PASS — 0 fake controls on `/host` and Station Detail |
+| Amber → Red Sign In | PASS — amber `rgb(138, 75, 0)`; red `rgb(214, 38, 0)` after submit, `role="alert"` |
+| `OBS-8-1` | PASS — 0 red errors on Step 2 arrival, both account types × both viewports |
+| `AUTH-UX-1/2/3` sanity | PASS — no leaked error, single Step 2 heading, focus stays in Email |
+| `GET /api/v1/health` direct / proxied | HTTP `200` / HTTP `200` |
+| Manual member add | WORKING — HTTP `201`, persisted (`total 3`), duplicate HTTP `409` translated |
+| Excel `.xlsx` upload | PARTIAL — `exceljs`; `accept=".xlsx,.csv"`; `Email` header unmapped (0 rows); `Email Address` header imports HTTP `200`; formula stripped; `.xls` rejected |
+| Persistence after reload | PASS — `GET /roster` HTTP `200`, UI table and API both show the same 3 emails |
+| CSV export | HTTP `200`; 3 emails; 0 dangerous-prefix cells; 0 token-like cells |
+| `ENABLE_EMAIL_VERIFICATION` | `true` (not edited; no verification email triggered) |
+| Rate-limit `429` count | `0` |
+| Rate-limit restoration | `RATE_LIMIT_RESTORED: YES` (SHA-256 identical before/after) |
+| Suspense/URL-data console | 1 Next.js URL-data error on `/host/stations/[id]` (pre-existing; reported above) |
+| Regression | Page errors `0`; raw i18n `0`; Mobile overflow `0`; expected duplicate `409` only |
+| Cleanup | Ports 8787 and 3000 not listening; `.env.local` restored byte-for-byte |
+
+Round 9 screenshots: [Amber Sign In](./screenshots/16-signin-amber-desktop.png), [Red Sign In error](./screenshots/16-signin-red-error-desktop.png), [Step 2 clean arrival](./screenshots/16-signup-step2-clean-desktop.png), [Verify pending Desktop](./screenshots/16-verify-pending-desktop.png), [Verify pending Mobile](./screenshots/16-verify-pending-mobile.png), [Logo upload button](./screenshots/16-logo-upload-button-desktop.png), [Add Candidate Desktop](./screenshots/16-add-candidate-modal-desktop.png), [Add Candidate Mobile](./screenshots/16-add-candidate-modal-mobile.png), [Candidate Edit button](./screenshots/16-candidate-edit-button-desktop.png), [Roster Desktop](./screenshots/16-roster-manual-and-excel-desktop.png), [Roster Mobile](./screenshots/16-roster-manual-and-excel-mobile.png), [Excel error state](./screenshots/16-excel-upload-error-desktop.png). Details: [Round 9 report](./16-round9-polish-and-roster-check.md).
 
 ## Round 8 results
 
@@ -109,6 +148,10 @@ Round 8 screenshots: [Sign In error, Desktop](./screenshots/15-auth-signin-error
 
 ## Screenshots
 
+- [Roster with manual + Excel members, Desktop (Round 9)](./screenshots/16-roster-manual-and-excel-desktop.png)
+- [Roster with manual + Excel members, Mobile (Round 9)](./screenshots/16-roster-manual-and-excel-mobile.png)
+- [Add Candidate modal, Desktop (Round 9)](./screenshots/16-add-candidate-modal-desktop.png)
+- [Amber Sign In hints, Desktop (Round 9)](./screenshots/16-signin-amber-desktop.png)
 - [Auth Sign In error, Desktop (Round 8)](./screenshots/15-auth-signin-error-desktop.png)
 - [Auth Sign Up Step 1 no error, Desktop (Round 8)](./screenshots/15-auth-signup-step1-no-error-desktop.png)
 - [Auth Sign Up Step 2, Desktop (Round 8)](./screenshots/15-auth-signup-step2-desktop.png)
@@ -125,4 +168,4 @@ Round 8 screenshots: [Sign In error, Desktop](./screenshots/15-auth-signin-error
 - [Roster pagination Desktop](./screenshots/12-roster-pagination-desktop.png)
 - [Roster pagination Mobile](./screenshots/12-roster-pagination-mobile.png)
 
-Detailed evidence: [Round 8 closure](./15-round8-auth-modal-closure.md), [Round 7 closure](./14-round7-closure.md), [Round 6 closure](./13-round6-closure.md), [Round 5 closure](./12-round5-closure.md), and [Station Detail & Analytics](./05-station-and-analytics-report.md).
+Detailed evidence: [Round 9 report](./16-round9-polish-and-roster-check.md), [Round 8 closure](./15-round8-auth-modal-closure.md), [Round 7 closure](./14-round7-closure.md), [Round 6 closure](./13-round6-closure.md), [Round 5 closure](./12-round5-closure.md), and [Station Detail & Analytics](./05-station-and-analytics-report.md).

@@ -5,6 +5,7 @@ import {
   useId,
   useState,
   type ButtonHTMLAttributes,
+  type ComponentProps,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -12,7 +13,13 @@ import {
 import { Icon } from "./Icon";
 
 export type M3ButtonVariant =
-  "filled" | "tonal" | "outlined" | "text" | "destructive" | "fab";
+  | "filled"
+  | "tonal"
+  | "outlined"
+  | "surface"
+  | "text"
+  | "destructive"
+  | "fab";
 
 export type M3ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: M3ButtonVariant;
@@ -49,11 +56,44 @@ export function M3Button({
   );
 }
 
+export type M3LinkButtonProps = Omit<
+  ComponentProps<typeof Link>,
+  "className"
+> &
+  Readonly<{
+    variant?: Exclude<M3ButtonVariant, "fab">;
+    leadingIcon?: ReactNode;
+    trailingIcon?: ReactNode;
+    className?: string;
+  }>;
+
+export function M3LinkButton({
+  variant = "filled",
+  leadingIcon,
+  trailingIcon,
+  className = "",
+  children,
+  ...props
+}: M3LinkButtonProps) {
+  return (
+    <Link
+      {...props}
+      className={`ui-button ui-button--${variant} ${className}`.trim()}
+    >
+      {leadingIcon}
+      {children}
+      {trailingIcon}
+    </Link>
+  );
+}
+
 type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
   id?: string;
   label: string;
   helperText?: string;
+  helperTone?: "neutral" | "warning";
   error?: string;
+  invalid?: boolean;
   trailingIcon?: ReactNode;
   inputClassName?: string;
 };
@@ -62,7 +102,9 @@ function Field({
   id: providedId,
   label,
   helperText,
+  helperTone = "neutral",
   error,
+  invalid = false,
   trailingIcon,
   inputClassName = "",
   className = "",
@@ -74,18 +116,19 @@ function Field({
   const errorId = error ? `${id}-error` : undefined;
   const describedBy =
     [helperId, errorId].filter(Boolean).join(" ") || undefined;
+  const isInvalid = Boolean(error) || invalid;
 
   return (
     <div className={`ui-field ${className}`.trim()}>
       <div
-        className={`ui-field__control ${error ? "ui-field__control--error" : ""}`}
+        className={`ui-field__control ${isInvalid ? "ui-field__control--error" : ""}`}
       >
         <input
           {...inputProps}
           id={id}
           className={`ui-field__input ${inputClassName}`.trim()}
           placeholder=" "
-          aria-invalid={error ? true : undefined}
+          aria-invalid={isInvalid ? true : undefined}
           aria-describedby={describedBy}
         />
         <label className="ui-field__label" htmlFor={id}>
@@ -96,13 +139,26 @@ function Field({
         )}
       </div>
       {helperText && (
-        <span className="ui-field__helper" id={helperId}>
-          {helperText}
+        <span
+          className={`ui-field__helper ${
+            helperTone === "warning" ? "ui-field__helper--warning" : ""
+          }`.trim()}
+          id={helperId}
+          data-tone={helperTone}
+        >
+          {helperTone === "warning" && <Icon name="info" />}
+          <span>{helperText}</span>
         </span>
       )}
       {error && (
-        <span className="ui-field__error" id={errorId} role="alert">
-          {error}
+        <span
+          className="ui-field__error"
+          id={errorId}
+          role="alert"
+          data-state="error"
+        >
+          <Icon name="error" />
+          <span>{error}</span>
         </span>
       )}
     </div>
@@ -217,8 +273,14 @@ export function M3Select({
         </span>
       )}
       {error && (
-        <span className="ui-field__error" id={errorId} role="alert">
-          {error}
+        <span
+          className="ui-field__error"
+          id={errorId}
+          role="alert"
+          data-state="error"
+        >
+          <Icon name="error" />
+          <span>{error}</span>
         </span>
       )}
     </div>
@@ -303,8 +365,14 @@ export function Checkbox({
         </span>
       )}
       {error && (
-        <span className="ui-field__error" id={errorId} role="alert">
-          {error}
+        <span
+          className="ui-field__error"
+          id={errorId}
+          role="alert"
+          data-state="error"
+        >
+          <Icon name="error" />
+          <span>{error}</span>
         </span>
       )}
     </div>
@@ -392,7 +460,12 @@ export function Chip({
     <span className="ui-chip-container">
       {content}
       {onRemove && removeLabel && (
-        <button type="button" aria-label={removeLabel} onClick={onRemove}>
+        <button
+          type="button"
+          className="ui-icon-button ui-icon-button--compact"
+          aria-label={removeLabel}
+          onClick={onRemove}
+        >
           <Icon name="close" />
         </button>
       )}

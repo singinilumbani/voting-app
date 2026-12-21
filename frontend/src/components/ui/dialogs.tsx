@@ -19,6 +19,7 @@ export type M3ModalDialogProps = Readonly<{
   open: boolean;
   onClose: () => void;
   title: string;
+  subtitle?: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
   className?: string;
@@ -30,6 +31,7 @@ export function M3ModalDialog({
   open,
   onClose,
   title,
+  subtitle,
   children,
   actions,
   className = "",
@@ -107,6 +109,7 @@ export function M3ModalDialog({
         tabIndex={-1}
       >
         <h2 id={titleId}>{title}</h2>
+        {subtitle && <div className="ui-dialog__subtitle">{subtitle}</div>}
         <div>{children}</div>
         {actions && <footer className="ui-dialog__actions">{actions}</footer>}
       </section>
@@ -140,7 +143,7 @@ export function ConfirmDialog({
       title={title}
       actions={
         <>
-          <M3Button variant="text" onClick={onClose}>
+          <M3Button variant="outlined" onClick={onClose}>
             {cancelLabel}
           </M3Button>
           <M3Button variant="destructive" onClick={onConfirm}>
@@ -234,7 +237,7 @@ function OpenTypedConfirmDialog({
       title={title}
       actions={
         <>
-          <M3Button variant="text" onClick={onClose}>
+          <M3Button variant="outlined" onClick={onClose}>
             {cancelLabel}
           </M3Button>
           <M3Button

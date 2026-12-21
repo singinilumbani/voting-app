@@ -35,15 +35,20 @@ export function NavMenuModal({
     >
       <nav className="app-mobile-nav" aria-label={title}>
         {billingHref && billingLabel && (
-          <Link href={billingHref} onClick={onClose}>
+          <Link
+            className="app-nav-link"
+            href={billingHref}
+            onClick={onClose}
+          >
             {billingLabel}
           </Link>
         )}
-        <Link href={profileHref} onClick={onClose}>
+        <Link className="app-nav-link" href={profileHref} onClick={onClose}>
           {profileLabel}
         </Link>
         <M3Button
-          variant="text"
+          type="button"
+          variant="outlined"
           onClick={() => {
             onClose();
             onLogout();

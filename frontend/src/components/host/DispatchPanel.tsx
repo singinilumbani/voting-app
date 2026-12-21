@@ -188,7 +188,7 @@ export function DispatchPanel({
                 {`${member.firstName} ${member.lastName}`}
                 <M3Button
                   type="button"
-                  variant="text"
+                  variant="outlined"
                   disabled={busy || !canDispatch}
                   onClick={() => void resend(member.id)}
                 >

@@ -234,7 +234,7 @@ export function RosterTable({
                 <td>
                   <M3Button
                     type="button"
-                    variant="text"
+                    variant="outlined"
                     disabled={!canDispatch || busy}
                     onClick={() => void resend(member)}
                   >
@@ -242,7 +242,7 @@ export function RosterTable({
                   </M3Button>
                   <M3Button
                     type="button"
-                    variant="text"
+                    variant="surface"
                     disabled={locked}
                     onClick={() => openEdit(member)}
                   >
@@ -289,7 +289,7 @@ export function RosterTable({
         title={t("roster.editMember")}
         actions={
           <>
-            <M3Button variant="text" onClick={() => setEditing(null)}>{t("common.cancel")}</M3Button>
+            <M3Button variant="outlined" onClick={() => setEditing(null)}>{t("common.cancel")}</M3Button>
             <M3Button loading={busy} onClick={() => void saveEdit()}>{t("common.save")}</M3Button>
           </>
         }
