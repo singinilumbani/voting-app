@@ -9,7 +9,6 @@ const dynamicRouteFiles = [
   "host/stations/[id]/[tab]/page.tsx",
   "host/stations/[id]/edit/page.tsx",
   "host/stations/new/page.tsx",
-  "s/[publicId]/layout.tsx",
   "s/[publicId]/page.tsx",
   "s/[publicId]/ballot/page.tsx",
   "s/[publicId]/results/page.tsx",
@@ -18,6 +17,10 @@ const dynamicRouteFiles = [
   "verify-email/page.tsx",
   "reset-password/page.tsx",
 ] as const;
+
+function routeSource(file: string): string {
+  return readFileSync(join(process.cwd(), "src/app", file), "utf8");
+}
 
 describe("dynamic route Suspense boundaries", () => {
   it("wraps StationDetailPage parameter access in Suspense", () => {
@@ -32,10 +35,7 @@ describe("dynamic route Suspense boundaries", () => {
   it.each(dynamicRouteFiles)(
     "%s does not read URL data outside a Suspense boundary",
     (file) => {
-      const source = readFileSync(
-        join(process.cwd(), "src/app", file),
-        "utf8",
-      );
+      const source = routeSource(file);
 
       expect(source).not.toContain("export const instant = false");
       if (
@@ -47,4 +47,13 @@ describe("dynamic route Suspense boundaries", () => {
       }
     },
   );
+
+  it("keeps the public station layout blocking so missing stations return a real 404", () => {
+    const source = routeSource("s/[publicId]/layout.tsx");
+
+    expect(source).toContain("export const instant = false");
+    expect(source).toContain("await params");
+    expect(source).toContain("notFound()");
+    expect(source).not.toContain("<Suspense");
+  });
 });

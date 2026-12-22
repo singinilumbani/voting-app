@@ -13,9 +13,8 @@
   --color-carbon: #1d2124;
   --color-ochre: #d62600;
   --color-ochre-container: #d6260015;
-  --color-warning-text: #8a4b00;
-  --color-warning-accent: #b45309;
-  --color-warning-container: #fef3c7;
+  --color-warning: #ba5c2d;
+  --color-on-warning: #ffffff;
   --color-surface-level-1: color-mix(
     in srgb,
     var(--color-platinum) 96%,
@@ -345,11 +344,11 @@ button {
   display: inline-flex;
   align-items: flex-start;
   gap: 0.35rem;
-  border-left: 3px solid var(--color-warning-accent);
+  border-left: 3px solid var(--color-carbon);
   border-radius: var(--radius-medium);
   padding: 0.3rem 0.5rem;
-  background: var(--color-warning-container);
-  color: var(--color-warning-text);
+  background: var(--color-warning);
+  color: var(--color-on-warning);
   font-weight: 600;
 }
 

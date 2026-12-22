@@ -171,10 +171,15 @@ export function BallotExperience({
   const [reviewOpen, setReviewOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [sessionExpired, setSessionExpired] = useState(
-    () => hasExpiredSession(expiresAt),
-  );
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setSessionExpired(hasExpiredSession(expiresAt));
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [expiresAt]);
 
   useEffect(() => {
     if (ballotSession) {

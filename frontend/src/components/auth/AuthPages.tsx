@@ -91,12 +91,6 @@ export function ForgotPasswordPage() {
             setEmail(event.currentTarget.value);
             if (error) setError(null);
           }}
-          helperText={
-            !error && !isValidEmail(email)
-              ? t("auth.validation.email")
-              : undefined
-          }
-          helperTone="warning"
           required
           error={error ? t(error) : undefined}
         />
@@ -203,7 +197,6 @@ export function ResetPasswordPage({ token }: Readonly<{ token?: string }>) {
               ? undefined
               : t("auth.passwordRuleLength")
           }
-          helperTone={passwordWithinPolicy(password) ? "neutral" : "warning"}
           error={
             error === "auth.validation.password" ? t(error) : undefined
           }
@@ -220,14 +213,6 @@ export function ResetPasswordPage({ token }: Readonly<{ token?: string }>) {
           }}
           required
           maxLength={PASSWORD_POLICY.maximumLength}
-          helperText={
-            error !== "auth.validation.passwordMismatch" &&
-            confirmPassword.length > 0 &&
-            password !== confirmPassword
-              ? t("auth.validation.passwordMismatch")
-              : undefined
-          }
-          helperTone="warning"
           error={
             error === "auth.validation.passwordMismatch" ? t(error) : undefined
           }

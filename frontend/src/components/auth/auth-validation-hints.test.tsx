@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,19 +53,43 @@ function warningFor(text: string) {
   return screen.getByText(text).closest("[data-tone='warning']");
 }
 
+function contrastRatio(first: string, second: string): number {
+  const luminance = (value: string) => {
+    const channels = [1, 3, 5]
+      .map((index) => parseInt(value.slice(index, index + 2), 16) / 255)
+      .map((channel) =>
+        channel <= 0.04045
+          ? channel / 12.92
+          : ((channel + 0.055) / 1.055) ** 2.4,
+      );
+    return (
+      0.2126 * (channels[0] ?? 0) +
+      0.7152 * (channels[1] ?? 0) +
+      0.0722 * (channels[2] ?? 0)
+    );
+  };
+  const firstLuminance = luminance(first);
+  const secondLuminance = luminance(second);
+  return (
+    (Math.max(firstLuminance, secondLuminance) + 0.05) /
+    (Math.min(firstLuminance, secondLuminance) + 0.05)
+  );
+}
+
 beforeEach(() => {
   push.mockReset();
   replace.mockReset();
 });
 
 describe("auth validation hints", () => {
-  it("starts Sign In hints amber and switches to red only after an invalid submit", async () => {
+  it("renders no warning hints on Sign In and switches to red only after an invalid submit", async () => {
     const user = userEvent.setup();
     renderAuthDialog();
     const dialog = screen.getByRole("dialog", { name: "Sign In" });
 
-    expect(warningFor(USERNAME_HINT)).not.toBeNull();
-    expect(warningFor(PASSWORD_HINT)).not.toBeNull();
+    expect(dialog.querySelectorAll("[data-tone='warning']")).toHaveLength(0);
+    expect(within(dialog).queryByText(USERNAME_HINT)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(PASSWORD_HINT)).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
     expect(errorElements(dialog)).toHaveLength(0);
 
@@ -71,8 +97,6 @@ describe("auth validation hints", () => {
 
     expect(errorElements(dialog)).toHaveLength(2);
     expect(within(dialog).getAllByRole("alert")).toHaveLength(2);
-    expect(within(dialog).queryByText(USERNAME_HINT)?.closest("[data-tone]"))
-      .toBeNull();
   });
 
   it("keeps a 401 invalid-credentials error red inside Sign In and clears it on mode change", async () => {
@@ -110,7 +134,7 @@ describe("auth validation hints", () => {
     ["Temporary", /Temporary Account/],
     ["Long-Term", /Long-Term Account/],
   ])(
-    "OBS-8-1 opens %s Sign Up Step 2 with zero red errors and amber hints",
+    "OBS-8-1 opens %s Sign Up Step 2 with zero red errors and warning hints",
     async (_label, accountName) => {
       const user = userEvent.setup();
       renderAuthDialog();
@@ -145,11 +169,11 @@ describe("auth validation hints", () => {
     },
   );
 
-  it("starts the Forgot Password email hint amber and turns it red on invalid submit", async () => {
+  it("renders no pre-input warning on Forgot Password and turns the email error red on invalid submit", async () => {
     const user = userEvent.setup();
     render(<ForgotPasswordPage />);
 
-    expect(warningFor(EMAIL_HINT)).not.toBeNull();
+    expect(document.querySelectorAll("[data-tone='warning']")).toHaveLength(0);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Send reset link" }));
@@ -159,11 +183,14 @@ describe("auth validation hints", () => {
     ).not.toBeNull();
   });
 
-  it("starts the Reset Password length rule amber, turns red on invalid submit, then neutral when valid", async () => {
+  it("keeps Reset Password helper text neutral and turns the length error red on invalid submit", async () => {
     const user = userEvent.setup();
     render(<ResetPasswordPage token="reset-token" />);
 
-    expect(warningFor(PASSWORD_RULE)).not.toBeNull();
+    expect(document.querySelectorAll("[data-tone='warning']")).toHaveLength(0);
+    expect(
+      screen.getByText(PASSWORD_RULE).closest("[data-tone='neutral']"),
+    ).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Reset password" }));
     expect(
@@ -174,5 +201,26 @@ describe("auth validation hints", () => {
     expect(
       screen.getByText(PASSWORD_RULE).closest("[data-tone='neutral']"),
     ).not.toBeNull();
+  });
+
+  it("uses the #BA5C2D warning token with readable text for Sign Up hints", () => {
+    const css = readFileSync(
+      resolve(process.cwd(), "src/styles/globals.css"),
+      "utf8",
+    );
+    const warningRule =
+      css.match(/\.ui-field__helper--warning\s*\{([^}]*)\}/)?.[1] ?? "";
+    const warning = css.match(/--color-warning:\s*(#[0-9a-f]{6})/i)?.[1];
+    const onWarning = css.match(
+      /--color-on-warning:\s*(#[0-9a-f]{6})/i,
+    )?.[1];
+
+    expect(warningRule).toMatch(/background:\s*var\(--color-warning\)/);
+    expect(warningRule).toMatch(/color:\s*var\(--color-on-warning\)/);
+    expect(warning?.toLowerCase()).toBe("#ba5c2d");
+    expect(onWarning).toBeDefined();
+    expect(
+      contrastRatio(warning ?? "", onWarning ?? ""),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });

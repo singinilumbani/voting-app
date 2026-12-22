@@ -12,6 +12,9 @@ const { getServerMock, notFoundMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ notFound: notFoundMock }));
+vi.mock("next/server", () => ({
+  connection: vi.fn(async () => undefined),
+}));
 vi.mock("@/lib/api/public-station-config", () => ({
   publicStationConfigApi: { getServer: getServerMock },
 }));

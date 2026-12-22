@@ -308,14 +308,6 @@ export function AuthDialog({
     );
 
   const signInServerInvalid = requestError?.screen === "signin";
-  const signInUsernameHint =
-    !errors.username && !signInServerInvalid && !isValidUsername(signInUsername)
-      ? t("auth.validation.username")
-      : undefined;
-  const signInPasswordHint =
-    !errors.password && !signInServerInvalid && !isValidPassword(signInPassword)
-      ? t("auth.validation.password")
-      : undefined;
   const signUpUsernameHint =
     !errors.username && !isValidUsername(username)
       ? t("auth.validation.username")
@@ -363,8 +355,6 @@ export function AuthDialog({
               clearFieldError("username");
               setRequestError(null);
             }}
-            helperText={signInUsernameHint}
-            helperTone="warning"
             invalid={signInServerInvalid}
             required
             error={errors.username}
@@ -381,8 +371,6 @@ export function AuthDialog({
               clearFieldError("password");
               setRequestError(null);
             }}
-            helperText={signInPasswordHint}
-            helperTone="warning"
             invalid={signInServerInvalid}
             required
             maxLength={PASSWORD_POLICY.maximumLength}
